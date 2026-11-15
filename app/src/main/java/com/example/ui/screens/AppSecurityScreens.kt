@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -19,8 +20,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -92,9 +91,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -147,15 +147,17 @@ import com.example.util.SoundAndHaptics
 
 /**
  * Pure Google Pixel / Material Design 3 Full-Screen App Lock Overlay.
- * Minimal, clean header without verbose paragraphs, 4 rounded PIN slots,
- * compact on-demand Fingerprint icon, and a borderless Google Pixel pill keypad.
+ * Minimal, clean header, 4 rounded PIN slots (or 5-digit Master Reset mode),
+ * direct hardware Fingerprint sensor with crisp blue animation (no dark OS bottom modal),
+ * and a borderless Google Pixel pill keypad.
  */
 @Composable
 fun AppLockScreenOverlay(
     snapshot: AppLockStateSnapshot,
     currentTimeMillis: Long,
     onVerifyPin: (String) -> PinVerifyResult,
-    onBiometricUnlockSuccess: () -> Unit
+    onBiometricUnlockSuccess: () -> Unit,
+    onResetPinLock: (String) -> Boolean = { false }
 ) {
     val context = LocalContext.current
     val lang = LocalAppLanguage.current
@@ -163,19 +165,18 @@ fun AppLockScreenOverlay(
     val lockScope = rememberCoroutineScope()
 
     var enteredPin by remember { mutableStateOf("") }
+    var isLockResetMode by remember { mutableStateOf(false) }
+    var resetPinInput by remember { mutableStateOf("") }
     var isVerifyingPin by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var isErrorStatus by remember { mutableStateOf(false) }
 
     var isFingerprintPromptOpen by remember { mutableStateOf(false) }
-    var lastIconActivationMs by remember { mutableLongStateOf(0L) }
 
     val lockoutRemainingSec = remember(snapshot, currentTimeMillis) {
         snapshot.computeRemainingLockoutSeconds(currentTimeMillis)
     }
     val isCurrentlyBlocked = lockoutRemainingSec > 0
-    val canUseSideFingerprint =
-        snapshot.isBiometricEnabled && snapshot.hasAnyConfirmedFingerprint && !isCurrentlyBlocked
 
     DisposableEffect(Unit) {
         onDispose {
@@ -183,12 +184,29 @@ fun AppLockScreenOverlay(
         }
     }
 
-    fun activateSideFingerprintScanner() {
-        val now = System.currentTimeMillis()
-        if (now - lastIconActivationMs < 400L && isFingerprintPromptOpen) return
-        lastIconActivationMs = now
+    BackHandler(enabled = isLockResetMode && !isVerifyingPin) {
+        isLockResetMode = false
+        resetPinInput = ""
+        statusMessage = null
+        isErrorStatus = false
+    }
 
+    fun closeSideFingerprintScanner(clearStatus: Boolean = true) {
+        isFingerprintPromptOpen = false
+        if (clearStatus) {
+            statusMessage = null
+            isErrorStatus = false
+        }
+        AppLockManager.cancelBiometricPrompt()
+    }
+
+    fun activateSideFingerprintScanner() {
         SoundAndHaptics.performMechanicalClick(context)
+
+        if (isFingerprintPromptOpen) {
+            closeSideFingerprintScanner()
+            return
+        }
 
         if (isCurrentlyBlocked) {
             isErrorStatus = true
@@ -207,48 +225,69 @@ fun AppLockScreenOverlay(
         isErrorStatus = false
         statusMessage = null
 
-        AppLockManager.triggerSystemBiometricPrompt(
+        AppLockManager.startDirectSideFingerprintSensorListener(
             context = context,
-            title = if (isEn) "Unlock Time Craft" else "Time Craft আনলক",
-            subtitle = if (isEn) "Touch fingerprint sensor" else "ফিঙ্গারপ্রিন্ট সেন্সর স্পর্শ করুন",
-            description = if (isEn) "Verify registered fingerprint" else "মোবাইলের ফিঙ্গারপ্রিন্ট যাচাই করুন",
+            onSensorStepOrHelp = { helpMsg ->
+                if (helpMsg.isNotBlank()) {
+                    statusMessage = helpMsg
+                    isErrorStatus = false
+                }
+            },
             onSuccess = {
                 isFingerprintPromptOpen = false
                 SoundAndHaptics.playSuccessChime(context)
                 onBiometricUnlockSuccess()
             },
-            onCancelOrDismiss = {
-                if (isFingerprintPromptOpen && canUseSideFingerprint) {
-                    AppLockManager.startDirectSideFingerprintSensorListener(
-                        context = context,
-                        onSuccess = {
-                            isFingerprintPromptOpen = false
-                            SoundAndHaptics.playSuccessChime(context)
-                            onBiometricUnlockSuccess()
-                        },
-                        onFailedAttempt = {
-                            statusMessage = if (isEn) "Fingerprint not recognized" else "ফিঙ্গারপ্রিন্ট মেলেনি"
-                            isErrorStatus = true
-                        }
-                    )
-                }
-            },
-            onErrorMessage = { msg ->
-                statusMessage = msg
+            onFailedAttempt = {
+                SoundAndHaptics.performMechanicalClick(context)
+                statusMessage = if (isEn) "Fingerprint not recognized" else "ফিঙ্গারপ্রিন্ট মেলেনি"
                 isErrorStatus = true
+            },
+            onError = { errMsg ->
+                if (!errMsg.isNullOrBlank()) {
+                    statusMessage = errMsg
+                    isErrorStatus = true
+                }
             }
         )
     }
 
-    fun closeSideFingerprintScanner() {
-        SoundAndHaptics.performMechanicalClick(context)
-        isFingerprintPromptOpen = false
-        statusMessage = null
-        AppLockManager.cancelBiometricPrompt()
-    }
-
     fun handleDigitPress(digit: Char) {
-        if (isCurrentlyBlocked || isVerifyingPin) return
+        if (isVerifyingPin) return
+        if (isLockResetMode) {
+            if (resetPinInput.length >= AppLockManager.RESET_CODE_LENGTH) return
+            SoundAndHaptics.performMechanicalClick(context)
+            statusMessage = null
+            isErrorStatus = false
+            val nextResetCode = resetPinInput + digit
+            resetPinInput = nextResetCode
+            if (nextResetCode.length == AppLockManager.RESET_CODE_LENGTH) {
+                isVerifyingPin = true
+                lockScope.launch {
+                    delay(220L)
+                    val ok = onResetPinLock(nextResetCode)
+                    if (ok) {
+                        AppLockManager.cancelBiometricPrompt()
+                        isFingerprintPromptOpen = false
+                        SoundAndHaptics.playSuccessChime(context)
+                        resetPinInput = ""
+                        enteredPin = ""
+                        statusMessage = null
+                        isErrorStatus = false
+                        isLockResetMode = false
+                    } else {
+                        SoundAndHaptics.performMechanicalClick(context)
+                        resetPinInput = ""
+                        isErrorStatus = true
+                        statusMessage = if (isEn) "Wrong reset code" else "ভুল রিসেট কোড!"
+                    }
+                    isVerifyingPin = false
+                }
+            }
+            return
+        }
+
+        if (isCurrentlyBlocked) return
         if (enteredPin.length >= AppLockManager.PIN_LENGTH) return
         SoundAndHaptics.performMechanicalClick(context)
         val nextPin = enteredPin + digit
@@ -310,10 +349,6 @@ fun AppLockScreenOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(M3Background)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) {}
             .statusBarsPadding()
             .navigationBarsPadding()
             .testTag("app_lock_screen_overlay"),
@@ -325,10 +360,10 @@ fun AppLockScreenOverlay(
                 .widthIn(max = 420.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // 1. Clean Google Pixel Lock Header & 4-Digit PIN Indicators
+            // 1. Clean Google Pixel Lock Header & PIN / 5-Digit Reset Slots
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -336,81 +371,151 @@ fun AppLockScreenOverlay(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = if (isCurrentlyBlocked) M3ErrorContainer else M3PrimaryTint,
+                    color = when {
+                        isLockResetMode -> M3PrimaryTint
+                        isCurrentlyBlocked -> M3ErrorContainer
+                        else -> M3PrimaryTint
+                    },
                     modifier = Modifier.size(54.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = if (isEn) "Lock" else "লক",
-                            tint = if (isCurrentlyBlocked) M3Error else M3Primary,
+                            imageVector = if (isLockResetMode) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                            contentDescription = if (isLockResetMode) {
+                                if (isEn) "Reset lock" else "রিসেট"
+                            } else {
+                                if (isEn) "Lock" else "লক"
+                            },
+                            tint = if (!isLockResetMode && isCurrentlyBlocked) M3Error else M3Primary,
                             modifier = Modifier.size(26.dp)
                         )
                     }
                 }
 
                 Text(
-                    text = if (isEn) "Enter PIN" else "পিন দিন",
+                    text = if (isLockResetMode) {
+                        if (isEn) "Enter reset code" else "রিসেট কোড দিন"
+                    } else {
+                        if (isEn) "Enter PIN" else "পিন দিন"
+                    },
                     style = MaterialTheme.typography.headlineSmall.copy(
                         fontWeight = FontWeight.SemiBold,
                         color = M3OnSurface
                     ),
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag("lock_screen_title")
                 )
 
-                // 4 Rounded Material 3 PIN Slots (Shows digits only while typing)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .padding(vertical = 4.dp)
-                        .testTag("lock_pin_dots_row")
-                ) {
-                    for (i in 0 until AppLockManager.PIN_LENGTH) {
-                        val ch = enteredPin.getOrNull(i)
-                        val isFilled = ch != null
-                        val slotScale by animateFloatAsState(
-                            targetValue = if (isFilled) 1.05f else 1.0f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMedium
-                            ),
-                            label = "pinSlotScale_$i"
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = when {
-                                isCurrentlyBlocked -> M3ErrorContainer
-                                isFilled -> M3PrimaryContainer
-                                else -> M3SurfaceContainerLow
-                            },
-                            modifier = Modifier
-                                .size(width = 58.dp, height = 58.dp)
-                                .graphicsLayer {
-                                    scaleX = slotScale
-                                    scaleY = slotScale
-                                }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                if (isFilled) {
-                                    Text(
-                                        text = BengaliUtils.formatDigits(ch.toString(), lang),
-                                        style = MaterialTheme.typography.headlineSmall.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (isCurrentlyBlocked) M3OnErrorContainer else M3OnPrimaryContainer,
-                                            fontSize = 24.sp
-                                        )
-                                    )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(10.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (isCurrentlyBlocked) M3Error.copy(alpha = 0.5f)
-                                                else M3OnSurfaceVariant.copy(alpha = 0.35f)
+                if (isLockResetMode) {
+                    // 5 Rounded Material 3 Reset Slots (always distinct from 4-digit user PIN)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .widthIn(max = 316.dp)
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .testTag("lock_reset_pin_row")
+                    ) {
+                        for (i in 0 until AppLockManager.RESET_CODE_LENGTH) {
+                            val ch = resetPinInput.getOrNull(i)
+                            val isFilled = ch != null
+                            val slotScale by animateFloatAsState(
+                                targetValue = if (isFilled) 1.05f else 1.0f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMedium
+                                ),
+                                label = "resetSlotScale_$i"
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (isFilled) M3PrimaryContainer else M3SurfaceContainerLow,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(54.dp)
+                                    .graphicsLayer {
+                                        scaleX = slotScale
+                                        scaleY = slotScale
+                                    }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (isFilled) {
+                                        Text(
+                                            text = BengaliUtils.formatDigits(ch.toString(), lang),
+                                            style = MaterialTheme.typography.headlineSmall.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = M3OnPrimaryContainer,
+                                                fontSize = 22.sp
                                             )
-                                    )
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(9.dp)
+                                                .clip(CircleShape)
+                                                .background(M3OnSurfaceVariant.copy(alpha = 0.35f))
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // 4 Rounded Material 3 PIN Slots (Shows digits only while typing)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .padding(vertical = 4.dp)
+                            .testTag("lock_pin_dots_row")
+                    ) {
+                        for (i in 0 until AppLockManager.PIN_LENGTH) {
+                            val ch = enteredPin.getOrNull(i)
+                            val isFilled = ch != null
+                            val slotScale by animateFloatAsState(
+                                targetValue = if (isFilled) 1.05f else 1.0f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMedium
+                                ),
+                                label = "pinSlotScale_$i"
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = when {
+                                    isCurrentlyBlocked -> M3ErrorContainer
+                                    isFilled -> M3PrimaryContainer
+                                    else -> M3SurfaceContainerLow
+                                },
+                                modifier = Modifier
+                                    .size(width = 58.dp, height = 58.dp)
+                                    .graphicsLayer {
+                                        scaleX = slotScale
+                                        scaleY = slotScale
+                                    }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (isFilled) {
+                                        Text(
+                                            text = BengaliUtils.formatDigits(ch.toString(), lang),
+                                            style = MaterialTheme.typography.headlineSmall.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (isCurrentlyBlocked) M3OnErrorContainer else M3OnPrimaryContainer,
+                                                fontSize = 24.sp
+                                            )
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (isCurrentlyBlocked) M3Error.copy(alpha = 0.5f)
+                                                    else M3OnSurfaceVariant.copy(alpha = 0.35f)
+                                                )
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -418,7 +523,7 @@ fun AppLockScreenOverlay(
                 }
 
                 // Progressive Lockout Timer Banner or Concise Status Pill
-                if (isCurrentlyBlocked) {
+                if (!isLockResetMode && isCurrentlyBlocked) {
                     M3TonalCard(
                         containerColor = M3ErrorContainer,
                         cornerRadius = 20.dp,
@@ -467,38 +572,122 @@ fun AppLockScreenOverlay(
                 }
             }
 
-            // 2. Compact Fingerprint Icon Trigger & On-Demand Side Scanner Pill
+            // 2. Compact Fingerprint Icon Trigger with Fresh Blue Halo Animation (No Dark Bottom Sheet)
             AnimatedVisibility(
-                visible = snapshot.isBiometricEnabled && snapshot.hasAnyConfirmedFingerprint,
+                visible = !isLockResetMode && snapshot.isBiometricEnabled && snapshot.hasAnyConfirmedFingerprint,
                 enter = expandVertically(tween(200)) + fadeIn(tween(150)),
                 exit = shrinkVertically(tween(180)) + fadeOut(tween(120))
             ) {
                 FingerprintIconTriggerAndScannerSection(
                     isBlocked = isCurrentlyBlocked,
                     isScannerOpen = isFingerprintPromptOpen,
-                    onActivateScanner = { activateSideFingerprintScanner() },
-                    onCloseScanner = { closeSideFingerprintScanner() }
+                    onActivateScanner = { activateSideFingerprintScanner() }
                 )
             }
 
             // 3. Clean Google Pixel Pill Numeric Keypad
             CustomInAppMaterialPinKeypad(
-                enabled = !isCurrentlyBlocked && !isVerifyingPin,
+                enabled = (!isCurrentlyBlocked || isLockResetMode) && !isVerifyingPin,
                 onDigitClick = { digit -> handleDigitPress(digit) },
                 onBackspaceClick = {
-                    if (!isVerifyingPin && enteredPin.isNotEmpty()) {
-                        SoundAndHaptics.performMechanicalClick(context)
-                        enteredPin = enteredPin.dropLast(1)
+                    if (!isVerifyingPin) {
+                        if (isLockResetMode && resetPinInput.isNotEmpty()) {
+                            SoundAndHaptics.performMechanicalClick(context)
+                            resetPinInput = resetPinInput.dropLast(1)
+                        } else if (!isLockResetMode && enteredPin.isNotEmpty()) {
+                            SoundAndHaptics.performMechanicalClick(context)
+                            enteredPin = enteredPin.dropLast(1)
+                        }
                     }
                 },
                 onClearClick = {
-                    if (!isVerifyingPin && enteredPin.isNotEmpty()) {
-                        SoundAndHaptics.performMechanicalClick(context)
-                        enteredPin = ""
+                    if (!isVerifyingPin) {
+                        if (isLockResetMode && resetPinInput.isNotEmpty()) {
+                            SoundAndHaptics.performMechanicalClick(context)
+                            resetPinInput = ""
+                        } else if (!isLockResetMode && enteredPin.isNotEmpty()) {
+                            SoundAndHaptics.performMechanicalClick(context)
+                            enteredPin = ""
+                        }
                     }
                 },
                 keyTagPrefix = "lock_pin_key"
             )
+
+            // 4. Compact Lock Screen Reset / Back to PIN Option
+            if (!isLockResetMode) {
+                Surface(
+                    onClick = {
+                        SoundAndHaptics.performMechanicalClick(context)
+                        closeSideFingerprintScanner(clearStatus = true)
+                        enteredPin = ""
+                        resetPinInput = ""
+                        isLockResetMode = true
+                    },
+                    shape = RoundedCornerShape(50),
+                    color = M3SurfaceContainerLow,
+                    contentColor = M3OnSurfaceVariant,
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("lock_screen_reset_toggle_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = null,
+                            tint = M3Primary,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Text(
+                            text = if (isEn) "Reset" else "রিসেট",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Medium,
+                                color = M3OnSurfaceVariant
+                            )
+                        )
+                    }
+                }
+            } else {
+                Surface(
+                    onClick = {
+                        SoundAndHaptics.performMechanicalClick(context)
+                        resetPinInput = ""
+                        statusMessage = null
+                        isErrorStatus = false
+                        isLockResetMode = false
+                    },
+                    shape = RoundedCornerShape(50),
+                    color = M3SurfaceContainerLow,
+                    contentColor = M3OnSurfaceVariant,
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("lock_screen_reset_back_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = null,
+                            tint = M3OnSurfaceVariant,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Text(
+                            text = if (isEn) "Back to PIN" else "পিনে ফিরে যান",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Medium,
+                                color = M3OnSurfaceVariant
+                            )
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -507,46 +696,101 @@ fun AppLockScreenOverlay(
 private fun FingerprintIconTriggerAndScannerSection(
     isBlocked: Boolean,
     isScannerOpen: Boolean,
-    onActivateScanner: () -> Unit,
-    onCloseScanner: () -> Unit
+    onActivateScanner: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val isEn = lang == AppLanguage.ENGLISH
+    val scanBlue = Color(0xFF1A73E8)
 
-    val infiniteTransition = rememberInfiniteTransition(label = "visual_fp_laser")
+    val infiniteTransition = rememberInfiniteTransition(label = "visual_fp_blue_anim")
     val laserYFraction by infiniteTransition.animateFloat(
-        initialValue = 0.18f,
-        targetValue = 0.82f,
+        initialValue = 0.22f,
+        targetValue = 0.78f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            animation = tween(durationMillis = 1050, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "laser_line_y"
     )
+    val ripplePhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1400, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "blue_ring_ripple"
+    )
+    val ringSweepAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "blue_arc_sweep"
+    )
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+    val activeRipplePhase2 = (ripplePhase + 0.5f) % 1f
+
+    Box(
+        modifier = Modifier.size(84.dp),
+        contentAlignment = Alignment.Center
     ) {
+        if (isScannerOpen && !isBlocked) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("fingerprint_blue_scanner_active")
+            ) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val baseRadius = size.minDimension * 0.37f
+                val maxExpand = size.minDimension * 0.13f
+
+                val radius1 = baseRadius + (maxExpand * ripplePhase)
+                val alpha1 = (1f - ripplePhase) * 0.55f
+                drawCircle(
+                    color = scanBlue.copy(alpha = alpha1),
+                    radius = radius1,
+                    center = center,
+                    style = Stroke(width = 2.dp.toPx())
+                )
+
+                val radius2 = baseRadius + (maxExpand * activeRipplePhase2)
+                val alpha2 = (1f - activeRipplePhase2) * 0.40f
+                drawCircle(
+                    color = scanBlue.copy(alpha = alpha2),
+                    radius = radius2,
+                    center = center,
+                    style = Stroke(width = 1.6.dp.toPx())
+                )
+
+                val arcSize = baseRadius * 2.15f
+                drawArc(
+                    color = scanBlue.copy(alpha = 0.88f),
+                    startAngle = ringSweepAngle,
+                    sweepAngle = 110f,
+                    useCenter = false,
+                    topLeft = Offset(center.x - arcSize / 2f, center.y - arcSize / 2f),
+                    size = androidx.compose.ui.geometry.Size(arcSize, arcSize),
+                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+        }
+
         Surface(
             shape = CircleShape,
             color = when {
                 isBlocked -> M3SurfaceContainer
-                isScannerOpen -> M3PrimaryContainer
+                isScannerOpen -> scanBlue.copy(alpha = 0.14f)
                 else -> M3SurfaceContainerLow
             },
+            border = if (isScannerOpen && !isBlocked) {
+                BorderStroke(1.4.dp, scanBlue.copy(alpha = 0.45f))
+            } else null,
             modifier = Modifier
                 .size(62.dp)
                 .clip(CircleShape)
-                .pointerInput(isBlocked) {
-                    if (!isBlocked) {
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false)
-                            onActivateScanner()
-                        }
-                    }
-                }
                 .clickable(enabled = !isBlocked, role = Role.Button) {
                     onActivateScanner()
                 }
@@ -556,7 +800,11 @@ private fun FingerprintIconTriggerAndScannerSection(
                 Icon(
                     imageVector = Icons.Rounded.Fingerprint,
                     contentDescription = if (isEn) "Fingerprint" else "ফিঙ্গারপ্রিন্ট",
-                    tint = if (isBlocked) M3OnSurfaceVariant else M3Primary,
+                    tint = when {
+                        isBlocked -> M3OnSurfaceVariant
+                        isScannerOpen -> scanBlue
+                        else -> M3Primary
+                    },
                     modifier = Modifier.size(32.dp)
                 )
 
@@ -564,47 +812,11 @@ private fun FingerprintIconTriggerAndScannerSection(
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val y = size.height * laserYFraction
                         drawLine(
-                            color = M3Primary.copy(alpha = 0.85f),
-                            start = Offset(14f, y),
-                            end = Offset(size.width - 14f, y),
-                            strokeWidth = 2.dp.toPx()
-                        )
-                    }
-                }
-            }
-        }
-
-        AnimatedVisibility(
-            visible = isScannerOpen && !isBlocked,
-            enter = expandVertically(tween(200)) + fadeIn(tween(150)),
-            exit = shrinkVertically(tween(180)) + fadeOut(tween(120))
-        ) {
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = M3PrimaryContainer,
-                modifier = Modifier.testTag("active_lock_fingerprint_prompt_card")
-            ) {
-                Row(
-                    modifier = Modifier.padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = if (isEn) "Touch side fingerprint sensor" else "সাইড ফিঙ্গারপ্রিন্ট সেন্সরে স্পর্শ করুন",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.Medium,
-                            color = M3OnPrimaryContainer
-                        )
-                    )
-                    IconButton(
-                        onClick = onCloseScanner,
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = if (isEn) "Close" else "বন্ধ",
-                            tint = M3OnPrimaryContainer,
-                            modifier = Modifier.size(18.dp)
+                            color = scanBlue.copy(alpha = 0.90f),
+                            start = Offset(size.width * 0.22f, y),
+                            end = Offset(size.width * 0.78f, y),
+                            strokeWidth = 2.2.dp.toPx(),
+                            cap = StrokeCap.Round
                         )
                     }
                 }
@@ -888,11 +1100,14 @@ fun SecuritySettingsScreen(
         isFeedbackError = false
         feedbackBanner = null
 
-        AppLockManager.triggerSystemBiometricPrompt(
+        AppLockManager.startDirectSideFingerprintSensorListener(
             context = context,
-            title = if (isEn) "Finger $slotNumStr" else "আঙুল $slotNumStr",
-            subtitle = if (isEn) "Touch side fingerprint sensor" else "ফিঙ্গারপ্রিন্ট সেন্সর স্পর্শ করুন",
-            description = if (isEn) "Verify device fingerprint" else "মোবাইলের ফিঙ্গারপ্রিন্ট যাচাই করুন",
+            onSensorStepOrHelp = { helpMsg ->
+                if (helpMsg.isNotBlank()) {
+                    isFeedbackError = false
+                    feedbackBanner = helpMsg
+                }
+            },
             onSuccess = {
                 enrollingScanProgress = 1f
                 SoundAndHaptics.playSuccessChime(context)
@@ -906,37 +1121,20 @@ fun SecuritySettingsScreen(
                     "✓ আঙুল $slotNumStr যুক্ত হয়েছে"
                 }
             },
-            onCancelOrDismiss = {
-                if (enrollingSlotIndex == slotIndex) {
-                    AppLockManager.startDirectSideFingerprintSensorListener(
-                        context = context,
-                        onSuccess = {
-                            enrollingScanProgress = 1f
-                            SoundAndHaptics.playSuccessChime(context)
-                            onConfirmFingerprintSlot(slotIndex)
-                            enrollingSlotIndex = 0
-                            enrollingScanProgress = 0f
-                            isFeedbackError = false
-                            feedbackBanner = if (isEn) {
-                                "Finger $slotNumStr added"
-                            } else {
-                                "✓ আঙুল $slotNumStr যুক্ত হয়েছে"
-                            }
-                        },
-                        onFailedAttempt = {
-                            isFeedbackError = true
-                            feedbackBanner = if (isEn) {
-                                "Fingerprint not recognized"
-                            } else {
-                                "ফিঙ্গারপ্রিন্ট মেলেনি"
-                            }
-                        }
-                    )
+            onFailedAttempt = {
+                SoundAndHaptics.performMechanicalClick(context)
+                isFeedbackError = true
+                feedbackBanner = if (isEn) {
+                    "Fingerprint not recognized"
+                } else {
+                    "ফিঙ্গারপ্রিন্ট মেলেনি"
                 }
             },
-            onErrorMessage = { msg ->
-                isFeedbackError = true
-                feedbackBanner = msg
+            onError = { errMsg ->
+                if (!errMsg.isNullOrBlank()) {
+                    isFeedbackError = true
+                    feedbackBanner = errMsg
+                }
             }
         )
     }
@@ -2784,8 +2982,11 @@ private fun PinBoxesTypingRow(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                modifier = Modifier
+                    .widthIn(max = if (pinLength <= 4) 268.dp else 312.dp)
+                    .fillMaxWidth()
+                    .align(Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(if (pinLength > 4) 8.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 for (i in 0 until pinLength) {
@@ -2800,7 +3001,9 @@ private fun PinBoxesTypingRow(
                             else -> M3SurfaceContainerLow
                         },
                         border = if (isCursorSlot) BorderStroke(1.5.dp, M3Primary) else null,
-                        modifier = Modifier.size(width = 54.dp, height = 52.dp)
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             if (isFilled) {

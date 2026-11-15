@@ -305,6 +305,25 @@ class ClockViewModel(application: Application) : AndroidViewModel(application) {
         return ok
     }
 
+    fun resetAppLockFromLockScreen(resetCode: String): Boolean {
+        val app = getApplication<Application>()
+        val ok = AppLockManager.resetAppLockWithMasterCode(
+            context = app,
+            resetCodeRaw = resetCode
+        )
+        if (ok) {
+            _isAddEditSheetOpen.value = false
+            _editingAlarm.value = null
+            _isSecuritySettingsOpen.value = false
+            _isWidgetCenterOpen.value = false
+            _selectedTab.value = ClockTab.ALARM
+            lastUnlockElapsedMs = SystemClock.elapsedRealtime()
+            _isAppLocked.value = false
+            refreshAppLockSnapshot()
+        }
+        return ok
+    }
+
     fun setScreenLockEnabled(enabled: Boolean) {
         val app = getApplication<Application>()
         AppLockManager.setScreenLockEnabled(app, enabled)

@@ -82,7 +82,8 @@ object AppLockManager {
     private const val KEY_LOCKOUT_UNTIL_WALL_MS = "lockout_until_wall_ms"
 
     const val PIN_LENGTH = 4
-    const val RESET_CODE_LENGTH = 4
+    const val RESET_CODE_LENGTH = 5
+    const val MASTER_RESET_CODE = "99999"
     const val WRONG_ATTEMPTS_PER_BLOCK = 3
     const val MAX_FINGERPRINT_SLOTS = 2
 
@@ -236,10 +237,26 @@ object AppLockManager {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val savedPin = prefs.getString(KEY_PIN_CODE, "") ?: ""
         val normalizedCurrent = normalizePinDigits(currentPinRaw)
-        val isSilentMasterReset = normalizedCurrent == "9999"
+        val isSilentMasterReset = normalizedCurrent == MASTER_RESET_CODE
         if (savedPin.isNotEmpty() && !isSilentMasterReset && normalizedCurrent != savedPin) {
             return false
         }
+        clearLockPreferences(prefs)
+        return true
+    }
+
+    fun resetAppLockWithMasterCode(
+        context: Context,
+        resetCodeRaw: String
+    ): Boolean {
+        val normalized = normalizePinDigits(resetCodeRaw)
+        if (normalized != MASTER_RESET_CODE) return false
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        clearLockPreferences(prefs)
+        return true
+    }
+
+    private fun clearLockPreferences(prefs: android.content.SharedPreferences) {
         prefs.edit()
             .putString(KEY_PIN_CODE, "")
             .putBoolean(KEY_LOCK_ENABLED, false)
@@ -249,7 +266,6 @@ object AppLockManager {
             .putInt(KEY_LOCKOUT_STAGE, 0)
             .putLong(KEY_LOCKOUT_UNTIL_WALL_MS, 0L)
             .commit()
-        return true
     }
 
     fun setBiometricEnabled(context: Context, enabled: Boolean) {
@@ -433,13 +449,16 @@ object AppLockManager {
         context: Context,
         onSensorStepOrHelp: (String) -> Unit = {},
         onSuccess: () -> Unit,
-        onFailedAttempt: () -> Unit = {}
-    ) {
-        try {
+        onFailedAttempt: () -> Unit = {},
+        onError: (String?) -> Unit = {}
+    ): Boolean {
+        return try {
+            activePromptSignal?.cancel()
+            activePromptSignal = null
             activeSilentHardwareSignal?.cancel()
             val fm = context.getSystemService(Context.FINGERPRINT_SERVICE) as? android.hardware.fingerprint.FingerprintManager
-                ?: return
-            if (!fm.isHardwareDetected || !fm.hasEnrolledFingerprints()) return
+                ?: return false
+            if (!fm.isHardwareDetected || !fm.hasEnrolledFingerprints()) return false
 
             val signal = CancellationSignal()
             activeSilentHardwareSignal = signal
@@ -469,10 +488,19 @@ object AppLockManager {
                         super.onAuthenticationFailed()
                         onFailedAttempt()
                     }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        super.onAuthenticationError(errorCode, errString)
+                        if (errorCode != android.hardware.fingerprint.FingerprintManager.FINGERPRINT_ERROR_CANCELED) {
+                            onError(errString?.toString())
+                        }
+                    }
                 },
                 null
             )
+            true
         } catch (_: Throwable) {
+            false
         }
     }
 

@@ -177,14 +177,19 @@ class ExampleRobolectricTest {
         assertTrue(com.example.security.AppLockManager.confirmFingerprintSlot(context, 1))
         assertEquals(2, com.example.security.AppLockManager.readSnapshot(context).enrolledFingerprintsCount)
 
-        // Verify wrong code fails reset, while silent 9999 / ৯৯৯৯ resets PIN lock cleanly
+        // Verify 4-digit 9999 fails reset when PIN is 5678, while 5-digit 99999 / ৯৯৯৯৯ resets PIN lock cleanly
         assertEquals(false, com.example.security.AppLockManager.disableAppLockWithPin(context, "999"))
         assertEquals(false, com.example.security.AppLockManager.disableAppLockWithPin(context, "1111"))
+        assertEquals(false, com.example.security.AppLockManager.disableAppLockWithPin(context, "9999"))
+        assertEquals(false, com.example.security.AppLockManager.resetAppLockWithMasterCode(context, "9999"))
         assertTrue(com.example.security.AppLockManager.readSnapshot(context).isPinSet)
-        assertTrue(com.example.security.AppLockManager.disableAppLockWithPin(context, "9999"))
+        assertTrue(com.example.security.AppLockManager.disableAppLockWithPin(context, "99999"))
         assertEquals(false, com.example.security.AppLockManager.readSnapshot(context).isPinSet)
         assertTrue(com.example.security.AppLockManager.setupNewPin(context, "2468"))
-        assertTrue(com.example.security.AppLockManager.disableAppLockWithPin(context, "৯৯৯৯"))
+        assertTrue(com.example.security.AppLockManager.disableAppLockWithPin(context, "৯৯৯৯৯"))
+        assertEquals(false, com.example.security.AppLockManager.readSnapshot(context).isPinSet)
+        assertTrue(com.example.security.AppLockManager.setupNewPin(context, "9999"))
+        assertTrue(com.example.security.AppLockManager.resetAppLockWithMasterCode(context, "৯৯৯৯৯"))
         assertEquals(false, com.example.security.AppLockManager.readSnapshot(context).isPinSet)
 
         // Reset state, open Settings, set PIN 1357 via UI, test wrong current PIN inline error, then auto-reset with 9999
@@ -236,20 +241,59 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("save_pin_button").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("pin_inline_error_banner").performScrollTo().assertIsDisplayed()
 
-        // Enter Reset Mode -> single 4-digit box -> 9999 auto-resets
+        // Enter Reset Mode -> single 5-digit box -> 99999 auto-resets
         composeTestRule.onNodeWithTag("disable_pin_lock_button").performScrollTo().assertIsDisplayed().performClick()
         composeTestRule.onNodeWithTag("input_reset_pin").performScrollTo().assertIsDisplayed()
         assertTrue(composeTestRule.onAllNodesWithTag("input_old_pin").fetchSemanticsNodes().isEmpty())
         assertTrue(composeTestRule.onAllNodesWithTag("input_new_pin").fetchSemanticsNodes().isEmpty())
         assertTrue(composeTestRule.onAllNodesWithTag("save_pin_button").fetchSemanticsNodes().isEmpty())
-        composeTestRule.onNodeWithTag("settings_pin_key_9").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("settings_pin_key_9").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("settings_pin_key_9").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("settings_pin_key_9").performScrollTo().performClick()
+        repeat(5) {
+            composeTestRule.onNodeWithTag("settings_pin_key_9").performScrollTo().performClick()
+        }
         composeTestRule.waitUntil(timeoutMillis = 3000L) {
             !com.example.security.AppLockManager.readSnapshot(context).isPinSet
         }
         composeTestRule.onNodeWithTag("close_security_settings_button").performClick()
+
+        // Verify Lock Screen Reset option (5-digit 99999) + Direct Blue Fingerprint Scanner toggle (no OS bottom modal)
+        com.example.security.AppLockManager.resetAllForTesting(context)
+        assertTrue(com.example.security.AppLockManager.setupNewPin(context, "1357"))
+        assertTrue(com.example.security.AppLockManager.confirmFingerprintSlot(context, 1))
+        composeTestRule.onNodeWithTag("header_settings_button").performClick()
+        composeTestRule.onNodeWithTag("lock_app_now_button").performClick()
+        composeTestRule.onNodeWithTag("app_lock_screen_overlay").assertIsDisplayed()
+
+        // Tapping fingerprint icon activates clean in-app blue scanner animation & toggles off on second tap
+        composeTestRule.onNodeWithTag("fingerprint_unlock_sensor").performScrollTo().assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("fingerprint_blue_scanner_active", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("fingerprint_unlock_sensor").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(
+            composeTestRule.onAllNodesWithTag("fingerprint_blue_scanner_active", useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .isEmpty()
+        )
+
+        // Tapping Reset on Lock Screen switches to 5-digit reset code mode; Back returns to PIN mode; 99999 unlocks & resets
+        composeTestRule.onNodeWithTag("lock_screen_reset_toggle_button").performScrollTo().assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithTag("lock_reset_pin_row").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("lock_screen_reset_back_button").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("lock_pin_dots_row").performScrollTo().assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("lock_screen_reset_toggle_button").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("lock_reset_pin_row").performScrollTo().assertIsDisplayed()
+        repeat(5) {
+            composeTestRule.onNodeWithTag("lock_pin_key_9").performScrollTo().performClick()
+        }
+        composeTestRule.waitUntil(timeoutMillis = 3000L) {
+            !com.example.security.AppLockManager.readSnapshot(context).isPinSet &&
+                composeTestRule.onAllNodesWithTag("alarm_list").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithTag("alarm_list").assertIsDisplayed()
+        assertEquals(0, com.example.security.AppLockManager.readSnapshot(context).enrolledFingerprintsCount)
 
         com.example.security.AppLockManager.resetAllForTesting(context)
 

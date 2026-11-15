@@ -334,7 +334,8 @@ fun TimeCraftApp(
                             snapshot = appLockSnapshot,
                             currentTimeMillis = currentTimeMillis,
                             onVerifyPin = { pin -> clockViewModel.verifyPinToUnlockApp(pin) },
-                            onBiometricUnlockSuccess = { clockViewModel.onBiometricUnlockSucceeded() }
+                            onBiometricUnlockSuccess = { clockViewModel.onBiometricUnlockSucceeded() },
+                            onResetPinLock = { resetCode -> clockViewModel.resetAppLockFromLockScreen(resetCode) }
                         )
                     }
                     RootDestination.SECURITY_SETTINGS -> {
