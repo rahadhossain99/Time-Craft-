@@ -172,7 +172,9 @@ class ExampleRobolectricTest {
         assertEquals(1, com.example.security.AppLockManager.readSnapshot(context).enrolledFingerprintsCount)
         assertTrue(com.example.security.AppLockManager.confirmFingerprintSlot(context, 2))
         assertEquals(2, com.example.security.AppLockManager.readSnapshot(context).enrolledFingerprintsCount)
-        assertTrue(com.example.security.AppLockManager.removeFingerprintSlot(context, 1))
+        assertFalse(com.example.security.AppLockManager.removeFingerprintSlotWithPin(context, 1, "0000"))
+        assertEquals(2, com.example.security.AppLockManager.readSnapshot(context).enrolledFingerprintsCount)
+        assertTrue(com.example.security.AppLockManager.removeFingerprintSlotWithPin(context, 1, "5678"))
         assertEquals(1, com.example.security.AppLockManager.readSnapshot(context).enrolledFingerprintsCount)
         assertTrue(com.example.security.AppLockManager.confirmFingerprintSlot(context, 1))
         assertEquals(2, com.example.security.AppLockManager.readSnapshot(context).enrolledFingerprintsCount)
@@ -192,7 +194,7 @@ class ExampleRobolectricTest {
         assertTrue(com.example.security.AppLockManager.resetAppLockWithMasterCode(context, "৯৯৯৯৯"))
         assertEquals(false, com.example.security.AppLockManager.readSnapshot(context).isPinSet)
 
-        // Reset state, open Settings, set PIN 1357 via UI, test wrong current PIN inline error, then auto-reset with 9999
+        // Reset state, open Settings, set PIN 1357 via UI, test wrong current PIN inline error, then test PIN required to delete fingerprint, then auto-reset with 99999
         com.example.security.AppLockManager.resetAllForTesting(context)
         composeTestRule.onNodeWithTag("header_settings_button").performClick()
         composeTestRule.onNodeWithTag("security_settings_screen").assertIsDisplayed()
@@ -204,6 +206,31 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("save_pin_button").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 3000L) {
             com.example.security.AppLockManager.readSnapshot(context).isPinSet
+        }
+
+        // Confirm Finger 1, tap Remove -> must require PIN (wrong PIN shows error, correct PIN 1357 removes slot 1)
+        assertTrue(com.example.security.AppLockManager.confirmFingerprintSlot(context, 1))
+        composeTestRule.runOnIdle {
+            composeTestRule.activity.runOnUiThread { }
+        }
+        composeTestRule.onNodeWithTag("close_security_settings_button").performClick()
+        composeTestRule.onNodeWithTag("header_settings_button").performClick()
+        composeTestRule.onNodeWithTag("remove_fingerprint_slot_1").performScrollTo().assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithTag("remove_fingerprint_pin_verification_box").performScrollTo().assertIsDisplayed()
+        assertTrue(com.example.security.AppLockManager.readSnapshot(context).fingerSlot1Confirmed)
+        repeat(4) {
+            composeTestRule.onNodeWithTag("remove_fp_pin_key_0").performScrollTo().performClick()
+        }
+        composeTestRule.waitUntil(timeoutMillis = 3000L) {
+            composeTestRule.onAllNodesWithTag("remove_fingerprint_pin_error").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(com.example.security.AppLockManager.readSnapshot(context).fingerSlot1Confirmed)
+        composeTestRule.onNodeWithTag("remove_fp_pin_key_1").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("remove_fp_pin_key_3").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("remove_fp_pin_key_5").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("remove_fp_pin_key_7").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 3000L) {
+            !com.example.security.AppLockManager.readSnapshot(context).fingerSlot1Confirmed
         }
 
         // Lock app and unlock with 1357 -> must land strictly on Home Page, NEVER Edit Alarm page

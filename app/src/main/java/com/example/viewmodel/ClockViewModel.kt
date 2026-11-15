@@ -384,6 +384,15 @@ class ClockViewModel(application: Application) : AndroidViewModel(application) {
         refreshAppLockSnapshot()
     }
 
+    fun verifyPinAndRemoveFingerprintSlot(slotIndex: Int, currentPin: String): Boolean {
+        val app = getApplication<Application>()
+        val ok = AppLockManager.removeFingerprintSlotWithPin(app, slotIndex, currentPin)
+        if (ok) {
+            refreshAppLockSnapshot()
+        }
+        return ok
+    }
+
     fun lockAppNow() {
         refreshAppLockSnapshot()
         if (_appLockSnapshot.value.isPinSet && _appLockSnapshot.value.isLockEnabled) {

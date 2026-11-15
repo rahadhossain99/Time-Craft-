@@ -1023,7 +1023,7 @@ fun SecuritySettingsScreen(
     onSetScreenLockEnabled: (Boolean) -> Unit = {},
     onSetBiometricEnabled: (Boolean) -> Unit,
     onConfirmFingerprintSlot: (Int) -> Unit,
-    onRemoveFingerprintSlot: (Int) -> Unit,
+    onRemoveFingerprintSlot: (slotIndex: Int, pin: String) -> Boolean,
     onLockAppNow: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -1059,6 +1059,11 @@ fun SecuritySettingsScreen(
         animationSpec = tween(durationMillis = 300),
         label = "fp_enroll_progress"
     )
+
+    var pendingRemoveFingerSlot by remember { mutableIntStateOf(0) }
+    var removeFingerPinInput by remember { mutableStateOf("") }
+    var removeFingerPinError by remember { mutableStateOf<String?>(null) }
+    var isProcessingRemoveFinger by remember { mutableStateOf(false) }
 
     var feedbackBanner by remember { mutableStateOf<String?>(null) }
     var isFeedbackError by remember { mutableStateOf(false) }
@@ -2568,6 +2573,10 @@ fun SecuritySettingsScreen(
                                             onSetBiometricEnabled(enabled)
                                             if (!enabled) {
                                                 enrollingSlotIndex = 0
+                                                pendingRemoveFingerSlot = 0
+                                                removeFingerPinInput = ""
+                                                removeFingerPinError = null
+                                                isProcessingRemoveFinger = false
                                                 AppLockManager.cancelBiometricPrompt()
                                                 isFeedbackError = false
                                                 feedbackBanner = if (isEn) "Fingerprint off" else "ফিঙ্গারপ্রিন্ট বন্ধ করা হয়েছে"
@@ -2622,13 +2631,20 @@ fun SecuritySettingsScreen(
                                         isPinSet = snapshot.isPinSet,
                                         isConfirmed = snapshot.fingerSlot1Confirmed,
                                         isCurrentlyEnrolling = enrollingSlotIndex == 1,
-                                        onEnrollClick = { startEnrollingFingerSlot(1) },
+                                        onEnrollClick = {
+                                            pendingRemoveFingerSlot = 0
+                                            removeFingerPinInput = ""
+                                            removeFingerPinError = null
+                                            startEnrollingFingerSlot(1)
+                                        },
                                         onRemoveClick = {
                                             SoundAndHaptics.performMechanicalClick(context)
-                                            onRemoveFingerprintSlot(1)
-                                            if (enrollingSlotIndex == 1) enrollingSlotIndex = 0
-                                            isFeedbackError = false
-                                            feedbackBanner = if (isEn) "Finger 1 removed" else "আঙুল ১ মুছে ফেলা হয়েছে"
+                                            AppLockManager.cancelBiometricPrompt()
+                                            enrollingSlotIndex = 0
+                                            pendingRemoveFingerSlot = 1
+                                            removeFingerPinInput = ""
+                                            removeFingerPinError = null
+                                            isProcessingRemoveFinger = false
                                         }
                                     )
 
@@ -2637,15 +2653,197 @@ fun SecuritySettingsScreen(
                                         isPinSet = snapshot.isPinSet,
                                         isConfirmed = snapshot.fingerSlot2Confirmed,
                                         isCurrentlyEnrolling = enrollingSlotIndex == 2,
-                                        onEnrollClick = { startEnrollingFingerSlot(2) },
+                                        onEnrollClick = {
+                                            pendingRemoveFingerSlot = 0
+                                            removeFingerPinInput = ""
+                                            removeFingerPinError = null
+                                            startEnrollingFingerSlot(2)
+                                        },
                                         onRemoveClick = {
                                             SoundAndHaptics.performMechanicalClick(context)
-                                            onRemoveFingerprintSlot(2)
-                                            if (enrollingSlotIndex == 2) enrollingSlotIndex = 0
-                                            isFeedbackError = false
-                                            feedbackBanner = if (isEn) "Finger 2 removed" else "আঙুল ২ মুছে ফেলা হয়েছে"
+                                            AppLockManager.cancelBiometricPrompt()
+                                            enrollingSlotIndex = 0
+                                            pendingRemoveFingerSlot = 2
+                                            removeFingerPinInput = ""
+                                            removeFingerPinError = null
+                                            isProcessingRemoveFinger = false
                                         }
                                     )
+
+                                    AnimatedVisibility(
+                                        visible = snapshot.isPinSet && (pendingRemoveFingerSlot == 1 || pendingRemoveFingerSlot == 2),
+                                        enter = expandVertically(tween(200)) + fadeIn(tween(150)),
+                                        exit = shrinkVertically(tween(180)) + fadeOut(tween(120))
+                                    ) {
+                                        val targetSlot = pendingRemoveFingerSlot
+                                        val targetSlotStr = BengaliUtils.formatNumber(targetSlot, selectedLanguage)
+                                        M3TonalCard(
+                                            containerColor = M3Surface,
+                                            cornerRadius = 20.dp,
+                                            borderColor = if (removeFingerPinError != null) M3Error else M3Primary.copy(alpha = 0.35f),
+                                            contentPadding = PaddingValues(14.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("remove_fingerprint_pin_verification_box")
+                                        ) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                ) {
+                                                    Surface(
+                                                        shape = CircleShape,
+                                                        color = M3ErrorContainer,
+                                                        modifier = Modifier.size(34.dp)
+                                                    ) {
+                                                        Box(contentAlignment = Alignment.Center) {
+                                                            Icon(
+                                                                imageVector = Icons.Outlined.Lock,
+                                                                contentDescription = null,
+                                                                tint = M3OnErrorContainer,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        Text(
+                                                            text = if (isEn) {
+                                                                "Enter PIN to remove Finger $targetSlotStr"
+                                                            } else {
+                                                                "আঙুল $targetSlotStr মুছতে পিন দিন"
+                                                            },
+                                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = M3OnSurface
+                                                            )
+                                                        )
+                                                        Text(
+                                                            text = if (isEn) {
+                                                                "Verify your 4-digit PIN password"
+                                                            } else {
+                                                                "নিরাপত্তার জন্য ৪ সংখ্যার পাসওয়ার্ড দিন"
+                                                            },
+                                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                                color = M3OnSurfaceVariant
+                                                            )
+                                                        )
+                                                    }
+                                                }
+
+                                                PinBoxesTypingRow(
+                                                    title = if (isEn) "Current PIN" else "বর্তমান পিন",
+                                                    pinValue = removeFingerPinInput,
+                                                    pinLength = AppLockManager.PIN_LENGTH,
+                                                    isSelected = true,
+                                                    isError = removeFingerPinError != null,
+                                                    onSelect = {},
+                                                    testTag = "remove_fingerprint_pin_input"
+                                                )
+
+                                                AnimatedVisibility(visible = removeFingerPinError != null) {
+                                                    M3TonalCard(
+                                                        containerColor = M3ErrorContainer,
+                                                        cornerRadius = 14.dp,
+                                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .testTag("remove_fingerprint_pin_error")
+                                                    ) {
+                                                        Text(
+                                                            text = removeFingerPinError.orEmpty(),
+                                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = M3OnErrorContainer
+                                                            )
+                                                        )
+                                                    }
+                                                }
+
+                                                CustomInAppMaterialPinKeypad(
+                                                    enabled = !isProcessingRemoveFinger,
+                                                    onDigitClick = { digit ->
+                                                        SoundAndHaptics.performMechanicalClick(context)
+                                                        if (isProcessingRemoveFinger) return@CustomInAppMaterialPinKeypad
+                                                        removeFingerPinError = null
+                                                        if (removeFingerPinInput.length < AppLockManager.PIN_LENGTH) {
+                                                            val updatedPin = removeFingerPinInput + digit
+                                                            removeFingerPinInput = updatedPin
+                                                            if (updatedPin.length == AppLockManager.PIN_LENGTH) {
+                                                                isProcessingRemoveFinger = true
+                                                                settingsScope.launch {
+                                                                    delay(200L)
+                                                                    val ok = onRemoveFingerprintSlot(targetSlot, updatedPin)
+                                                                    if (ok) {
+                                                                        SoundAndHaptics.playSuccessChime(context)
+                                                                        if (enrollingSlotIndex == targetSlot) {
+                                                                            enrollingSlotIndex = 0
+                                                                        }
+                                                                        pendingRemoveFingerSlot = 0
+                                                                        removeFingerPinInput = ""
+                                                                        removeFingerPinError = null
+                                                                        isFeedbackError = false
+                                                                        feedbackBanner = if (isEn) {
+                                                                            "Finger $targetSlotStr removed"
+                                                                        } else {
+                                                                            "✓ আঙুল $targetSlotStr মুছে ফেলা হয়েছে"
+                                                                        }
+                                                                    } else {
+                                                                        removeFingerPinInput = ""
+                                                                        val errMsg = if (isEn) {
+                                                                            "Wrong password! Enter your current PIN"
+                                                                        } else {
+                                                                            "ভুল পাসওয়ার্ড দিয়েছো! সঠিক পিন দাও"
+                                                                        }
+                                                                        removeFingerPinError = errMsg
+                                                                        isFeedbackError = true
+                                                                        feedbackBanner = errMsg
+                                                                    }
+                                                                    isProcessingRemoveFinger = false
+                                                                }
+                                                            }
+                                                        }
+                                                    },
+                                                    onBackspaceClick = {
+                                                        SoundAndHaptics.performMechanicalClick(context)
+                                                        if (!isProcessingRemoveFinger && removeFingerPinInput.isNotEmpty()) {
+                                                            removeFingerPinError = null
+                                                            removeFingerPinInput = removeFingerPinInput.dropLast(1)
+                                                        }
+                                                    },
+                                                    onClearClick = {
+                                                        SoundAndHaptics.performMechanicalClick(context)
+                                                        if (!isProcessingRemoveFinger) {
+                                                            removeFingerPinError = null
+                                                            removeFingerPinInput = ""
+                                                        }
+                                                    },
+                                                    keyTagPrefix = "remove_fp_pin_key"
+                                                )
+
+                                                M3TonalPillButton(
+                                                    onClick = {
+                                                        pendingRemoveFingerSlot = 0
+                                                        removeFingerPinInput = ""
+                                                        removeFingerPinError = null
+                                                        isProcessingRemoveFinger = false
+                                                    },
+                                                    containerColor = M3SurfaceContainer,
+                                                    contentColor = M3OnSurfaceVariant,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .testTag("cancel_remove_fingerprint_pin_button")
+                                                ) {
+                                                    Text(
+                                                        text = if (isEn) "Cancel" else "বাতিল",
+                                                        style = MaterialTheme.typography.labelLarge.copy(
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = M3OnSurfaceVariant
+                                                        )
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
 
                                     AnimatedVisibility(
                                         visible = snapshot.isPinSet && (enrollingSlotIndex == 1 || enrollingSlotIndex == 2),

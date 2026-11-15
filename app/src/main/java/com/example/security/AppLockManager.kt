@@ -303,6 +303,28 @@ object AppLockManager {
         return true
     }
 
+    /**
+     * Requires the current 4-digit PIN password to remove a confirmed fingerprint slot.
+     */
+    fun removeFingerprintSlotWithPin(
+        context: Context,
+        slotIndex: Int,
+        currentPinRaw: String
+    ): Boolean {
+        if (slotIndex != 1 && slotIndex != 2) return false
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val savedPin = prefs.getString(KEY_PIN_CODE, "") ?: ""
+        val normalizedEntered = normalizePinDigits(currentPinRaw)
+        if (savedPin.isNotEmpty() && normalizedEntered != savedPin) {
+            return false
+        }
+        val key = if (slotIndex == 1) KEY_FINGER_SLOT_1_CONFIRMED else KEY_FINGER_SLOT_2_CONFIRMED
+        prefs.edit()
+            .putBoolean(key, false)
+            .commit()
+        return true
+    }
+
     fun verifyPin(
         context: Context,
         enteredPinRaw: String,

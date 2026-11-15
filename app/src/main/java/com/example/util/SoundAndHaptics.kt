@@ -723,7 +723,7 @@ object SoundAndHaptics {
             val soundId = if (isEvenSecond) clockTickSoundId else clockTockSoundId
             val isLoaded = if (isEvenSecond) clockTickLoaded else clockTockLoaded
             if (pool != null && isLoaded && soundId != 0) {
-                pool.play(soundId, 0.45f, 0.45f, 1, 0, 1.0f)
+                pool.play(soundId, 0.95f, 0.95f, 1, 0, 1.0f)
             } else {
                 playInstantClockTickFallback(isEvenSecond)
             }
@@ -770,7 +770,7 @@ object SoundAndHaptics {
         if (cached != null) return cached
 
         val sampleRate = 44100
-        val totalSamples = (sampleRate * 0.018).toInt()
+        val totalSamples = (sampleRate * 0.024).toInt()
         val buffer = ByteBuffer.allocate(totalSamples * 2).order(ByteOrder.LITTLE_ENDIAN)
         val primaryFreq = if (isTick) 2350.0 else 1880.0
         val harmonicFreq = if (isTick) 4100.0 else 3250.0
@@ -779,15 +779,15 @@ object SoundAndHaptics {
         for (i in 0 until totalSamples) {
             val t = i.toDouble() / sampleRate
             val progress = i.toDouble() / totalSamples
-            val attack = if (progress < 0.04) progress / 0.04 else 1.0
-            val edgeOut = if (progress > 0.85) (1.0 - progress) / 0.15 else 1.0
-            val env = exp(-12.5 * progress) * attack * edgeOut
+            val attack = if (progress < 0.03) progress / 0.03 else 1.0
+            val edgeOut = if (progress > 0.86) (1.0 - progress) / 0.14 else 1.0
+            val env = exp(-8.5 * progress) * attack * edgeOut
             val wave = (
-                0.50 * sin(2.0 * PI * primaryFreq * t) +
-                    0.26 * sin(2.0 * PI * harmonicFreq * t) +
-                    0.24 * sin(2.0 * PI * bodyFreq * t)
-                )
-            val sampleVal = (wave * env * 18500.0).toInt()
+                0.52 * sin(2.0 * PI * primaryFreq * t) +
+                    0.28 * sin(2.0 * PI * harmonicFreq * t) +
+                    0.28 * sin(2.0 * PI * bodyFreq * t)
+                ) / 1.08
+            val sampleVal = (wave * env * 30500.0).toInt()
                 .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
                 .toShort()
             buffer.putShort(sampleVal)
@@ -806,7 +806,7 @@ object SoundAndHaptics {
         return try {
             val cacheDir = File(context.cacheDir, WAV_CACHE_DIR_NAME)
             if (!cacheDir.exists()) cacheDir.mkdirs()
-            val fileName = if (isTick) "clock_tick_v1.wav" else "clock_tock_v1.wav"
+            val fileName = if (isTick) "clock_tick_v2.wav" else "clock_tock_v2.wav"
             val file = File(cacheDir, fileName)
             if (file.exists() && file.length() > 160L) return file
             val pcm = buildClockTickPcm(isTick)
@@ -839,9 +839,9 @@ object SoundAndHaptics {
                     .setTransferMode(AudioTrack.MODE_STATIC)
                     .build()
                 track.write(pcm, 0, pcm.size)
-                track.setVolume(0.45f)
+                track.setVolume(0.95f)
                 track.play()
-                Thread.sleep(28L)
+                Thread.sleep(36L)
                 track.release()
             } catch (_: Throwable) {
             }

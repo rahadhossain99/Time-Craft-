@@ -360,7 +360,9 @@ fun TimeCraftApp(
                             onSetScreenLockEnabled = { enabled -> clockViewModel.setScreenLockEnabled(enabled) },
                             onSetBiometricEnabled = { enabled -> clockViewModel.setBiometricUnlockEnabled(enabled) },
                             onConfirmFingerprintSlot = { slot -> clockViewModel.confirmFingerprintSlot(slot) },
-                            onRemoveFingerprintSlot = { slot -> clockViewModel.removeFingerprintSlot(slot) },
+                            onRemoveFingerprintSlot = { slot, pin ->
+                                clockViewModel.verifyPinAndRemoveFingerprintSlot(slot, pin)
+                            },
                             onLockAppNow = { clockViewModel.lockAppNow() },
                             onBack = { clockViewModel.setSecuritySettingsOpen(false) }
                         )
