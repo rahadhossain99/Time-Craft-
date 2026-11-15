@@ -53,6 +53,7 @@ object SoundAndHaptics {
 
     private const val PREFS_NAME = "timecraft_audio_prefs"
     private const val KEY_CLICK_SOUND_ENABLED = "button_click_sound_enabled"
+    private const val KEY_CLOCK_TICK_SOUND_ENABLED = "clock_tick_sound_enabled_v1"
     private const val KEY_TIMER_SOUND_ID = "timer_completion_sound_id_v1"
     private const val KEY_TIMER_SOUND_DURATION_SEC = "timer_completion_sound_duration_sec_v1"
     private const val KEY_UPLOADED_SOUNDS_JSON = "uploaded_custom_sounds_v1"
@@ -264,7 +265,36 @@ object SoundAndHaptics {
     @Volatile
     private var cachedClickPcmBytes: ByteArray? = null
 
+    @Volatile
+    private var tickSoundPool: SoundPool? = null
+
+    @Volatile
+    private var clockTickSoundId: Int = 0
+
+    @Volatile
+    private var clockTickLoaded: Boolean = false
+
+    @Volatile
+    private var clockTockSoundId: Int = 0
+
+    @Volatile
+    private var clockTockLoaded: Boolean = false
+
+    @Volatile
+    private var cachedClockTickPcmBytes: ByteArray? = null
+
+    @Volatile
+    private var cachedClockTockPcmBytes: ByteArray? = null
+
     fun isAlarmRingingActive(): Boolean = isAlarmCurrentlyRinging
+
+    fun isAnyForegroundSoundPlaying(): Boolean {
+        if (isAlarmCurrentlyRinging || activeAudioTrack != null) return true
+        val mpPlaying = runCatching { activeMediaPlayer?.isPlaying == true }.getOrDefault(false)
+        if (mpPlaying) return true
+        val rtPlaying = runCatching { activeRingtone?.isPlaying == true }.getOrDefault(false)
+        return rtPlaying
+    }
 
     /**
      * Button Click Sound is ON by default
@@ -282,6 +312,26 @@ object SoundAndHaptics {
         try {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             prefs.edit().putBoolean(KEY_CLICK_SOUND_ENABLED, enabled).apply()
+        } catch (_: Throwable) {
+        }
+    }
+
+    /**
+     * Analog Clock Tick-Tick Sound is ON by default and can be toggled from Settings.
+     */
+    fun isClockTickSoundEnabled(context: Context): Boolean {
+        return try {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.getBoolean(KEY_CLOCK_TICK_SOUND_ENABLED, true)
+        } catch (_: Throwable) {
+            true
+        }
+    }
+
+    fun setClockTickSoundEnabled(context: Context, enabled: Boolean) {
+        try {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.edit().putBoolean(KEY_CLOCK_TICK_SOUND_ENABLED, enabled).apply()
         } catch (_: Throwable) {
         }
     }
@@ -653,6 +703,145 @@ object SoundAndHaptics {
                 track.write(pcm, 0, pcm.size)
                 track.play()
                 Thread.sleep(40L)
+                track.release()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    fun playClockTick(
+        context: Context,
+        isEvenSecond: Boolean = true,
+        forceBypassSettingCheck: Boolean = false
+    ) {
+        if (!forceBypassSettingCheck && !isClockTickSoundEnabled(context)) return
+        if (isAnyForegroundSoundPlaying()) return
+
+        try {
+            ensureClockTickSoundInitialized(context)
+            val pool = tickSoundPool
+            val soundId = if (isEvenSecond) clockTickSoundId else clockTockSoundId
+            val isLoaded = if (isEvenSecond) clockTickLoaded else clockTockLoaded
+            if (pool != null && isLoaded && soundId != 0) {
+                pool.play(soundId, 0.45f, 0.45f, 1, 0, 1.0f)
+            } else {
+                playInstantClockTickFallback(isEvenSecond)
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun ensureClockTickSoundInitialized(context: Context) {
+        if (tickSoundPool != null) return
+        synchronized(this) {
+            if (tickSoundPool != null) return
+            try {
+                val tickWav = getOrCreateClockTickWav(context, isTick = true)
+                val tockWav = getOrCreateClockTickWav(context, isTick = false)
+                val pool = SoundPool.Builder()
+                    .setMaxStreams(2)
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
+                    .build()
+                pool.setOnLoadCompleteListener { _, sampleId, status ->
+                    if (status == 0) {
+                        if (sampleId == clockTickSoundId) clockTickLoaded = true
+                        if (sampleId == clockTockSoundId) clockTockLoaded = true
+                    }
+                }
+                if (tickWav != null && tickWav.exists()) {
+                    clockTickSoundId = pool.load(tickWav.absolutePath, 1)
+                }
+                if (tockWav != null && tockWav.exists()) {
+                    clockTockSoundId = pool.load(tockWav.absolutePath, 1)
+                }
+                tickSoundPool = pool
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private fun buildClockTickPcm(isTick: Boolean): ByteArray {
+        val cached = if (isTick) cachedClockTickPcmBytes else cachedClockTockPcmBytes
+        if (cached != null) return cached
+
+        val sampleRate = 44100
+        val totalSamples = (sampleRate * 0.018).toInt()
+        val buffer = ByteBuffer.allocate(totalSamples * 2).order(ByteOrder.LITTLE_ENDIAN)
+        val primaryFreq = if (isTick) 2350.0 else 1880.0
+        val harmonicFreq = if (isTick) 4100.0 else 3250.0
+        val bodyFreq = if (isTick) 960.0 else 760.0
+
+        for (i in 0 until totalSamples) {
+            val t = i.toDouble() / sampleRate
+            val progress = i.toDouble() / totalSamples
+            val attack = if (progress < 0.04) progress / 0.04 else 1.0
+            val edgeOut = if (progress > 0.85) (1.0 - progress) / 0.15 else 1.0
+            val env = exp(-12.5 * progress) * attack * edgeOut
+            val wave = (
+                0.50 * sin(2.0 * PI * primaryFreq * t) +
+                    0.26 * sin(2.0 * PI * harmonicFreq * t) +
+                    0.24 * sin(2.0 * PI * bodyFreq * t)
+                )
+            val sampleVal = (wave * env * 18500.0).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                .toShort()
+            buffer.putShort(sampleVal)
+        }
+
+        val bytes = buffer.array()
+        if (isTick) {
+            cachedClockTickPcmBytes = bytes
+        } else {
+            cachedClockTockPcmBytes = bytes
+        }
+        return bytes
+    }
+
+    private fun getOrCreateClockTickWav(context: Context, isTick: Boolean): File? {
+        return try {
+            val cacheDir = File(context.cacheDir, WAV_CACHE_DIR_NAME)
+            if (!cacheDir.exists()) cacheDir.mkdirs()
+            val fileName = if (isTick) "clock_tick_v1.wav" else "clock_tock_v1.wav"
+            val file = File(cacheDir, fileName)
+            if (file.exists() && file.length() > 160L) return file
+            val pcm = buildClockTickPcm(isTick)
+            writeWavFile(file, pcm, 44100)
+            file
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun playInstantClockTickFallback(isTick: Boolean) {
+        val pcm = buildClockTickPcm(isTick)
+        thread(start = true, isDaemon = true) {
+            try {
+                val track = AudioTrack.Builder()
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
+                    .setAudioFormat(
+                        AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(44100)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build()
+                    )
+                    .setBufferSizeInBytes(pcm.size.coerceAtLeast(2048))
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .build()
+                track.write(pcm, 0, pcm.size)
+                track.setVolume(0.45f)
+                track.play()
+                Thread.sleep(28L)
                 track.release()
             } catch (_: Throwable) {
             }

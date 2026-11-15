@@ -138,6 +138,11 @@ class ClockViewModel(application: Application) : AndroidViewModel(application) {
     )
     val isButtonClickSoundEnabled: StateFlow<Boolean> = _isButtonClickSoundEnabled.asStateFlow()
 
+    private val _isClockTickSoundEnabled = MutableStateFlow(
+        SoundAndHaptics.isClockTickSoundEnabled(application)
+    )
+    val isClockTickSoundEnabled: StateFlow<Boolean> = _isClockTickSoundEnabled.asStateFlow()
+
     private val _timerSoundPreference = MutableStateFlow(
         SoundAndHaptics.getTimerSoundPreference(application)
     )
@@ -173,6 +178,10 @@ class ClockViewModel(application: Application) : AndroidViewModel(application) {
     private val triggeredAlarmMinuteKeys = mutableSetOf<String>()
     private var lastTimerNotifSecond: Long = -1L
     private var lastStopwatchNotifSecond: Long = -1L
+
+    @Volatile
+    private var isAppInForeground: Boolean = false
+    private var lastClockTickAudioSecond: Long = -1L
 
     init {
         ClockNotificationHelper.ensureChannelsCreated(application)
@@ -241,16 +250,40 @@ class ClockViewModel(application: Application) : AndroidViewModel(application) {
 
         // Live clock tick & real-time alarm trigger monitor
         viewModelScope.launch {
+            val app = getApplication<Application>()
             while (true) {
                 val now = System.currentTimeMillis()
                 _currentTimeMillis.value = now
                 checkAlarmsForTrigger(now)
-                delay(1000L)
+
+                val sec = now / 1000L
+                val isLockBlocking = _isAppLocked.value &&
+                    _appLockSnapshot.value.isPinSet &&
+                    _appLockSnapshot.value.isLockEnabled
+                if (sec != lastClockTickAudioSecond) {
+                    lastClockTickAudioSecond = sec
+                    if (isAppInForeground &&
+                        _isClockTickSoundEnabled.value &&
+                        !isLockBlocking &&
+                        _ringingAlarmState.value == null &&
+                        !_isAddEditSheetOpen.value
+                    ) {
+                        SoundAndHaptics.playClockTick(
+                            context = app,
+                            isEvenSecond = (sec % 2L == 0L)
+                        )
+                    }
+                }
+
+                val msUntilNextSecond = (1000L - (now % 1000L)).coerceIn(200L, 1000L)
+                delay(msUntilNextSecond)
             }
         }
     }
 
     fun onAppForegroundStateChanged(inForeground: Boolean) {
+        isAppInForeground = inForeground
+        lastClockTickAudioSecond = System.currentTimeMillis() / 1000L
         val app = getApplication<Application>()
         WidgetInteractiveEngine.onAppForegroundChanged(app, inForeground)
         val snap = AppLockManager.readSnapshot(app)
@@ -479,6 +512,22 @@ class ClockViewModel(application: Application) : AndroidViewModel(application) {
         _isButtonClickSoundEnabled.value = next
         if (next) {
             SoundAndHaptics.performMechanicalClick(app)
+        }
+    }
+
+    fun toggleClockTickSound() {
+        val app = getApplication<Application>()
+        val next = !_isClockTickSoundEnabled.value
+        SoundAndHaptics.setClockTickSoundEnabled(app, next)
+        _isClockTickSoundEnabled.value = next
+        if (next) {
+            val sec = System.currentTimeMillis() / 1000L
+            lastClockTickAudioSecond = sec
+            SoundAndHaptics.playClockTick(
+                context = app,
+                isEvenSecond = (sec % 2L == 0L),
+                forceBypassSettingCheck = true
+            )
         }
     }
 

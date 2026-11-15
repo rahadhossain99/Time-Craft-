@@ -205,6 +205,7 @@ fun TimeCraftApp(
     val ringingAlarmState by clockViewModel.ringingAlarmState.collectAsStateWithLifecycle()
     val oneTimeSnoozeState by clockViewModel.oneTimeSnoozeState.collectAsStateWithLifecycle()
     val isButtonClickSoundEnabled by clockViewModel.isButtonClickSoundEnabled.collectAsStateWithLifecycle()
+    val isClockTickSoundEnabled by clockViewModel.isClockTickSoundEnabled.collectAsStateWithLifecycle()
     val timerSoundPreference by clockViewModel.timerSoundPreference.collectAsStateWithLifecycle()
     val timerSoundDurationSeconds by clockViewModel.timerSoundDurationSeconds.collectAsStateWithLifecycle()
     val appLanguage by clockViewModel.appLanguage.collectAsStateWithLifecycle()
@@ -347,6 +348,8 @@ fun TimeCraftApp(
                             onSelectThemeMode = { mode -> clockViewModel.setAppThemeMode(mode) },
                             isButtonClickSoundEnabled = isButtonClickSoundEnabled,
                             onToggleButtonClickSound = { clockViewModel.toggleButtonClickSound() },
+                            isClockTickSoundEnabled = isClockTickSoundEnabled,
+                            onToggleClockTickSound = { clockViewModel.toggleClockTickSound() },
                             selectedTimerSoundId = timerSoundPreference,
                             onSelectTimerSound = { soundId -> clockViewModel.setTimerSoundPreference(soundId) },
                             timerSoundDurationSeconds = timerSoundDurationSeconds,

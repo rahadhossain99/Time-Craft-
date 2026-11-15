@@ -297,10 +297,15 @@ class ExampleRobolectricTest {
 
         com.example.security.AppLockManager.resetAllForTesting(context)
 
-        // Open Settings and verify click sound toggle, hidden timer sound selector, R A H A T box & English <-> Bengali toggle
+        // Open Settings and verify click sound toggle, clock tick sound toggle, hidden timer sound selector, R A H A T box & English <-> Bengali toggle
+        assertTrue(SoundAndHaptics.isClockTickSoundEnabled(context))
         composeTestRule.onNodeWithTag("header_settings_button").performClick()
         composeTestRule.onNodeWithTag("security_settings_screen").assertIsDisplayed()
         composeTestRule.onNodeWithTag("button_sound_toggle").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("clock_tick_sound_toggle").performScrollTo().assertIsDisplayed().performClick()
+        assertFalse(SoundAndHaptics.isClockTickSoundEnabled(context))
+        composeTestRule.onNodeWithTag("clock_tick_sound_toggle").performScrollTo().performClick()
+        assertTrue(SoundAndHaptics.isClockTickSoundEnabled(context))
         composeTestRule.onNodeWithTag("rahat_animated_name_box").performScrollTo().assertIsDisplayed()
         SoundAndHaptics.setTimerSoundDurationSeconds(context, 60)
         assertEquals(60, SoundAndHaptics.getTimerSoundDurationSeconds(context))

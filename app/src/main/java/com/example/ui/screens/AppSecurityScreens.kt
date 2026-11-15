@@ -52,6 +52,7 @@ import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -1010,6 +1011,8 @@ fun SecuritySettingsScreen(
     onSelectThemeMode: (AppThemeMode) -> Unit = {},
     isButtonClickSoundEnabled: Boolean = true,
     onToggleButtonClickSound: () -> Unit = {},
+    isClockTickSoundEnabled: Boolean = true,
+    onToggleClockTickSound: () -> Unit = {},
     selectedTimerSoundId: String = SoundAndHaptics.TIMER_SOUND_SYSTEM_DEFAULT,
     onSelectTimerSound: (String) -> Unit = {},
     timerSoundDurationSeconds: Int = SoundAndHaptics.DEFAULT_TIMER_SOUND_DURATION_SEC,
@@ -1639,6 +1642,63 @@ fun SecuritySettingsScreen(
                             checked = isButtonClickSoundEnabled,
                             onCheckedChange = { onToggleButtonClickSound() },
                             modifier = Modifier.testTag("button_sound_toggle")
+                        )
+                    }
+
+                    // Analog Clock Tick-Tick Sound Toggle (Synced with moving analog clock hand)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = if (isClockTickSoundEnabled) M3PrimaryContainer else M3Surface,
+                                modifier = Modifier.size(42.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Schedule,
+                                        contentDescription = null,
+                                        tint = if (isClockTickSoundEnabled) M3Primary else M3OnSurfaceVariant,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                            }
+
+                            Column(
+                                modifier = Modifier.padding(end = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = if (isEn) "Clock tick sound" else "ঘড়ির টিক টিক সাউন্ড",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = M3OnSurface
+                                    )
+                                )
+                                Text(
+                                    text = if (isClockTickSoundEnabled) {
+                                        if (isEn) "Ticking with live clock" else "চালু আছে (ঘড়ির কাঁটার সাথে)"
+                                    } else {
+                                        if (isEn) "Off" else "বন্ধ আছে"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = if (isClockTickSoundEnabled) M3Primary else M3OnSurfaceVariant
+                                    )
+                                )
+                            }
+                        }
+
+                        GoogleMaterialSwitch(
+                            checked = isClockTickSoundEnabled,
+                            onCheckedChange = { onToggleClockTickSound() },
+                            modifier = Modifier.testTag("clock_tick_sound_toggle")
                         )
                     }
 
