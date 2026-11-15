@@ -1,5 +1,14 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +44,6 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,10 +63,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AlarmEntity
+import com.example.ui.components.M3ExpressiveIconButton
+import com.example.ui.components.M3ExpressiveSurfaceButton
 import com.example.ui.components.M3PillBadge
 import com.example.ui.components.M3PrimaryPillButton
 import com.example.ui.components.M3TonalCard
 import com.example.ui.components.M3TonalPillButton
+import com.example.ui.components.TabularDigitsText
 import com.example.ui.theme.M3Background
 import com.example.ui.theme.M3OnPrimary
 import com.example.ui.theme.M3OnPrimaryContainer
@@ -146,11 +157,8 @@ fun WidgetCenterPage(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    IconButton(
-                        onClick = {
-                            SoundAndHaptics.performMechanicalClick(context)
-                            onBack()
-                        },
+                    M3ExpressiveIconButton(
+                        onClick = onBack,
                         modifier = Modifier
                             .size(48.dp)
                             .testTag("close_widget_center_button")
@@ -205,22 +213,30 @@ fun WidgetCenterPage(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (pinStatusBanner != null) {
-                M3TonalCard(
-                    containerColor = M3TertiaryContainer,
-                    cornerRadius = 18.dp,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 520.dp)
-                ) {
-                    Text(
-                        text = pinStatusBanner!!,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            color = M3OnTertiaryContainer,
-                            fontWeight = FontWeight.SemiBold
+            AnimatedVisibility(
+                visible = pinStatusBanner != null,
+                enter = expandVertically(
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f)
+                ) + fadeIn(tween(180)),
+                exit = shrinkVertically(tween(150)) + fadeOut(tween(130))
+            ) {
+                pinStatusBanner?.let { bannerText ->
+                    M3TonalCard(
+                        containerColor = M3TertiaryContainer,
+                        cornerRadius = 18.dp,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 520.dp)
+                    ) {
+                        Text(
+                            text = bannerText,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                color = M3OnTertiaryContainer,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         )
-                    )
+                    }
                 }
             }
 
@@ -390,15 +406,17 @@ fun WidgetCenterPage(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
+                            M3ExpressiveSurfaceButton(
                                 onClick = {
-                                    SoundAndHaptics.performMechanicalClick(context)
                                     if (alarms.isNotEmpty()) {
                                         selectedAlarmIdx = if (safeAlarmIdx - 1 < 0) alarms.size - 1 else safeAlarmIdx - 1
                                     }
                                 },
-                                shape = RoundedCornerShape(50),
-                                color = GoogleWidgetBlueContainer,
+                                restingCorner = 50.dp,
+                                pressedCorner = 12.dp,
+                                pressedScale = 0.88f,
+                                containerColor = GoogleWidgetBlueContainer,
+                                contentColor = GoogleWidgetPrimaryBlue,
                                 modifier = Modifier
                                     .width(48.dp)
                                     .height(38.dp)
@@ -412,13 +430,15 @@ fun WidgetCenterPage(
                                 }
                             }
 
-                            Surface(
+                            M3ExpressiveSurfaceButton(
                                 onClick = {
-                                    SoundAndHaptics.performMechanicalClick(context)
                                     onToggleAlarm(currentAlarm, !currentAlarm.isEnabled)
                                 },
-                                shape = RoundedCornerShape(50),
-                                color = if (currentAlarm.isEnabled) GoogleWidgetPrimaryBlue else GoogleWidgetNeutralPill,
+                                restingCorner = if (currentAlarm.isEnabled) 50.dp else 18.dp,
+                                pressedCorner = 12.dp,
+                                pressedScale = 0.92f,
+                                containerColor = if (currentAlarm.isEnabled) GoogleWidgetPrimaryBlue else GoogleWidgetNeutralPill,
+                                contentColor = if (currentAlarm.isEnabled) M3OnPrimary else M3OnSurface,
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(38.dp)
@@ -438,15 +458,17 @@ fun WidgetCenterPage(
                                 }
                             }
 
-                            Surface(
+                            M3ExpressiveSurfaceButton(
                                 onClick = {
-                                    SoundAndHaptics.performMechanicalClick(context)
                                     if (alarms.isNotEmpty()) {
                                         selectedAlarmIdx = (safeAlarmIdx + 1) % alarms.size
                                     }
                                 },
-                                shape = RoundedCornerShape(50),
-                                color = GoogleWidgetBlueContainer,
+                                restingCorner = 50.dp,
+                                pressedCorner = 12.dp,
+                                pressedScale = 0.88f,
+                                containerColor = GoogleWidgetBlueContainer,
+                                contentColor = GoogleWidgetPrimaryBlue,
                                 modifier = Modifier
                                     .width(48.dp)
                                     .height(38.dp)
@@ -567,8 +589,11 @@ fun WidgetCenterPage(
                                 .padding(vertical = 14.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
+                            TabularDigitsText(
                                 text = BengaliUtils.formatCountdownHMS(timerState.remainingMillis, lang),
+                                digitCellWidth = 22.dp,
+                                colonCellWidth = 10.dp,
+                                animateDigits = true,
                                 style = MaterialTheme.typography.headlineLarge.merge(TabularNumStyle).copy(
                                     color = M3OnSurface,
                                     fontWeight = FontWeight.Bold,
@@ -579,17 +604,22 @@ fun WidgetCenterPage(
                     }
 
                     // Interactive Google Pill Controls: +1m | +5m | Start/Pause | Reset
+                    val widgetTimerStartWeight by animateFloatAsState(
+                        targetValue = if (timerState.isRunning) 1.32f else 1.15f,
+                        animationSpec = spring(dampingRatio = 0.58f, stiffness = 420f),
+                        label = "widgetTimerStartWeight"
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Surface(
-                            onClick = {
-                                SoundAndHaptics.performMechanicalClick(context)
-                                onTimerAddMinutes(1)
-                            },
-                            shape = RoundedCornerShape(50),
-                            color = GoogleWidgetBlueContainer,
+                        M3ExpressiveSurfaceButton(
+                            onClick = { onTimerAddMinutes(1) },
+                            restingCorner = 50.dp,
+                            pressedCorner = 12.dp,
+                            pressedScale = 0.90f,
+                            containerColor = GoogleWidgetBlueContainer,
+                            contentColor = GoogleWidgetOnBlueContainer,
                             modifier = Modifier
                                 .weight(0.88f)
                                 .height(38.dp)
@@ -605,13 +635,13 @@ fun WidgetCenterPage(
                             }
                         }
 
-                        Surface(
-                            onClick = {
-                                SoundAndHaptics.performMechanicalClick(context)
-                                onTimerAddMinutes(5)
-                            },
-                            shape = RoundedCornerShape(50),
-                            color = GoogleWidgetBlueContainer,
+                        M3ExpressiveSurfaceButton(
+                            onClick = { onTimerAddMinutes(5) },
+                            restingCorner = 50.dp,
+                            pressedCorner = 12.dp,
+                            pressedScale = 0.90f,
+                            containerColor = GoogleWidgetBlueContainer,
+                            contentColor = GoogleWidgetOnBlueContainer,
                             modifier = Modifier
                                 .weight(0.88f)
                                 .height(38.dp)
@@ -627,15 +657,15 @@ fun WidgetCenterPage(
                             }
                         }
 
-                        Surface(
-                            onClick = {
-                                SoundAndHaptics.performMechanicalClick(context)
-                                onTimerToggle()
-                            },
-                            shape = RoundedCornerShape(50),
-                            color = GoogleWidgetPrimaryBlue,
+                        M3ExpressiveSurfaceButton(
+                            onClick = onTimerToggle,
+                            restingCorner = if (timerState.isRunning) 16.dp else 50.dp,
+                            pressedCorner = 12.dp,
+                            pressedScale = 0.90f,
+                            containerColor = GoogleWidgetPrimaryBlue,
+                            contentColor = M3OnPrimary,
                             modifier = Modifier
-                                .weight(1.18f)
+                                .weight(widgetTimerStartWeight)
                                 .height(38.dp)
                         ) {
                             Row(
@@ -663,13 +693,13 @@ fun WidgetCenterPage(
                             }
                         }
 
-                        Surface(
-                            onClick = {
-                                SoundAndHaptics.performMechanicalClick(context)
-                                onTimerReset()
-                            },
-                            shape = RoundedCornerShape(50),
-                            color = GoogleWidgetNeutralPill,
+                        M3ExpressiveSurfaceButton(
+                            onClick = onTimerReset,
+                            restingCorner = 50.dp,
+                            pressedCorner = 12.dp,
+                            pressedScale = 0.90f,
+                            containerColor = GoogleWidgetNeutralPill,
+                            contentColor = M3OnSurfaceVariant,
                             modifier = Modifier
                                 .weight(0.86f)
                                 .height(38.dp)
@@ -787,8 +817,11 @@ fun WidgetCenterPage(
                                 .padding(vertical = 14.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
+                            TabularDigitsText(
                                 text = BengaliUtils.formatStopwatchMain(stopwatchState.elapsedMillis, lang),
+                                digitCellWidth = 22.dp,
+                                colonCellWidth = 10.dp,
+                                animateDigits = true,
                                 style = MaterialTheme.typography.headlineLarge.merge(TabularNumStyle).copy(
                                     color = M3OnSurface,
                                     fontWeight = FontWeight.Bold,
@@ -799,19 +832,24 @@ fun WidgetCenterPage(
                     }
 
                     // Interactive Google Pill Controls: Start/Pause | Lap | Reset
+                    val widgetStopwatchStartWeight by animateFloatAsState(
+                        targetValue = if (stopwatchState.isRunning) 1.38f else 1.2f,
+                        animationSpec = spring(dampingRatio = 0.58f, stiffness = 420f),
+                        label = "widgetStopwatchStartWeight"
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Surface(
-                            onClick = {
-                                SoundAndHaptics.performMechanicalClick(context)
-                                onStopwatchToggle()
-                            },
-                            shape = RoundedCornerShape(50),
-                            color = GoogleWidgetPrimaryBlue,
+                        M3ExpressiveSurfaceButton(
+                            onClick = onStopwatchToggle,
+                            restingCorner = if (stopwatchState.isRunning) 16.dp else 50.dp,
+                            pressedCorner = 12.dp,
+                            pressedScale = 0.90f,
+                            containerColor = GoogleWidgetPrimaryBlue,
+                            contentColor = M3OnPrimary,
                             modifier = Modifier
-                                .weight(1.2f)
+                                .weight(widgetStopwatchStartWeight)
                                 .height(38.dp)
                         ) {
                             Row(
@@ -839,13 +877,13 @@ fun WidgetCenterPage(
                             }
                         }
 
-                        Surface(
-                            onClick = {
-                                SoundAndHaptics.performMechanicalClick(context)
-                                onStopwatchLapOrReset()
-                            },
-                            shape = RoundedCornerShape(50),
-                            color = GoogleWidgetBlueContainer,
+                        M3ExpressiveSurfaceButton(
+                            onClick = onStopwatchLapOrReset,
+                            restingCorner = 50.dp,
+                            pressedCorner = 12.dp,
+                            pressedScale = 0.90f,
+                            containerColor = GoogleWidgetBlueContainer,
+                            contentColor = GoogleWidgetOnBlueContainer,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(38.dp)
@@ -871,13 +909,13 @@ fun WidgetCenterPage(
                             }
                         }
 
-                        Surface(
-                            onClick = {
-                                SoundAndHaptics.performMechanicalClick(context)
-                                onStopwatchReset()
-                            },
-                            shape = RoundedCornerShape(50),
-                            color = GoogleWidgetNeutralPill,
+                        M3ExpressiveSurfaceButton(
+                            onClick = onStopwatchReset,
+                            restingCorner = 50.dp,
+                            pressedCorner = 12.dp,
+                            pressedScale = 0.90f,
+                            containerColor = GoogleWidgetNeutralPill,
+                            contentColor = M3OnSurfaceVariant,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(38.dp)

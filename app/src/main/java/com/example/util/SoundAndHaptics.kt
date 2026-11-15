@@ -741,6 +741,51 @@ object SoundAndHaptics {
         triggerClickSoundOnly(context)
     }
 
+    fun performErrorShakeHaptic(context: Context) {
+        try {
+            val vibrator = getVibrator(context)
+            if (vibrator?.hasVibrator() == true) {
+                when {
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        vibrator.areAllPrimitivesSupported(
+                            VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
+                            VibrationEffect.Composition.PRIMITIVE_TICK
+                        ) -> {
+                        val effect = VibrationEffect.startComposition()
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.95f)
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.95f, 45)
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.65f, 45)
+                            .compose()
+                        vibrator.vibrate(effect)
+                    }
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> {
+                        vibrator.vibrate(
+                            VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK)
+                        )
+                    }
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O -> {
+                        if (vibrator.hasAmplitudeControl()) {
+                            vibrator.vibrate(
+                                VibrationEffect.createWaveform(
+                                    longArrayOf(0L, 28L, 38L, 28L, 36L, 18L),
+                                    intArrayOf(0, 230, 0, 230, 0, 140),
+                                    -1
+                                )
+                            )
+                        } else {
+                            vibrator.vibrate(VibrationEffect.createOneShot(45L, VibrationEffect.DEFAULT_AMPLITUDE))
+                        }
+                    }
+                    else -> {
+                        @Suppress("DEPRECATION")
+                        vibrator.vibrate(45L)
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
     private fun triggerClickSoundOnly(context: Context) {
         if (!isButtonClickSoundEnabled(context)) return
 

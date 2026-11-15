@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -10,6 +11,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -212,6 +217,7 @@ fun StopwatchModuleScreen(
                                     text = mainDigits,
                                     digitCellWidth = 34.dp,
                                     colonCellWidth = 14.dp,
+                                    animateDigits = true,
                                     style = MaterialTheme.typography.displayLarge.copy(
                                         fontSize = 54.sp,
                                         lineHeight = 58.sp,
@@ -315,7 +321,16 @@ fun StopwatchModuleScreen(
                                 )
                             }
 
-                            if (state.laps.isNotEmpty()) {
+                            AnimatedVisibility(
+                                visible = state.laps.isNotEmpty(),
+                                enter = expandVertically(
+                                    animationSpec = spring(
+                                        dampingRatio = 0.72f,
+                                        stiffness = 460f
+                                    )
+                                ) + fadeIn(tween(180)),
+                                exit = shrinkVertically(tween(160)) + fadeOut(tween(140))
+                            ) {
                                 Surface(
                                     shape = RoundedCornerShape(50),
                                     color = M3SurfaceContainerLow
@@ -339,6 +354,14 @@ fun StopwatchModuleScreen(
                     }
 
                     // Google Clock Expressive Morphing Start/Pause & Lap/Reset Controls
+                    val stopwatchStartWeight by animateFloatAsState(
+                        targetValue = if (state.isRunning) 1.65f else 1.35f,
+                        animationSpec = spring(
+                            dampingRatio = 0.58f,
+                            stiffness = 420f
+                        ),
+                        label = "stopwatchStartWeight"
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -349,7 +372,7 @@ fun StopwatchModuleScreen(
                             contentColor = if (state.isRunning) M3OnPrimaryContainer else M3OnPrimary,
                             cornerRadius = if (state.isRunning) 20.dp else 50.dp,
                             modifier = Modifier
-                                .weight(1.4f)
+                                .weight(stopwatchStartWeight)
                                 .testTag("stopwatch_start_stop_button")
                         ) {
                             Icon(

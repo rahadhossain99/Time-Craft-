@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -14,6 +15,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -979,7 +983,8 @@ fun TabularDigitsText(
     style: TextStyle,
     modifier: Modifier = Modifier,
     digitCellWidth: Dp = 32.dp,
-    colonCellWidth: Dp = 14.dp
+    colonCellWidth: Dp = 14.dp,
+    animateDigits: Boolean = false
 ) {
     Row(
         modifier = modifier,
@@ -992,14 +997,40 @@ fun TabularDigitsText(
                 modifier = Modifier.width(if (isPunctuation) colonCellWidth else digitCellWidth),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = ch.toString(),
-                    style = style,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Visible
-                )
+                if (animateDigits && !isPunctuation) {
+                    AnimatedContent(
+                        targetState = ch,
+                        transitionSpec = {
+                            (slideInVertically(
+                                animationSpec = tween(durationMillis = 170)
+                            ) { height -> -height / 2 } + fadeIn(tween(150)))
+                                .togetherWith(
+                                    slideOutVertically(
+                                        animationSpec = tween(durationMillis = 150)
+                                    ) { height -> height / 2 } + fadeOut(tween(120))
+                                )
+                        },
+                        label = "m3RollingDigit"
+                    ) { digitChar ->
+                        Text(
+                            text = digitChar.toString(),
+                            style = style,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Visible
+                        )
+                    }
+                } else {
+                    Text(
+                        text = ch.toString(),
+                        style = style,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Visible
+                    )
+                }
             }
         }
     }

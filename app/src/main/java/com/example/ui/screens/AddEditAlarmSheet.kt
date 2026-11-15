@@ -65,6 +65,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +78,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -89,10 +91,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AlarmEntity
 import com.example.ui.components.GoogleMaterialSwitch
+import com.example.ui.components.M3ExpressiveIconButton
 import com.example.ui.components.M3PillBadge
 import com.example.ui.components.M3PrimaryPillButton
 import com.example.ui.components.M3TonalCard
 import com.example.ui.components.M3TonalPillButton
+import com.example.ui.components.rememberM3ExpressivePress
 import com.example.ui.theme.M3Background
 import com.example.ui.theme.M3ErrorContainer
 import com.example.ui.theme.M3OnErrorContainer
@@ -296,11 +300,8 @@ fun AddEditAlarmSheet(
             CenterAlignedTopAppBar(
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = M3Background),
                 navigationIcon = {
-                    IconButton(
-                        onClick = {
-                            SoundAndHaptics.performMechanicalClick(context)
-                            onDismiss()
-                        },
+                    M3ExpressiveIconButton(
+                        onClick = onDismiss,
                         modifier = Modifier.testTag("back_alarm_sheet_button")
                     ) {
                         Icon(
@@ -377,16 +378,26 @@ fun AddEditAlarmSheet(
                             animationSpec = tween(180),
                             label = "hourBoxBg"
                         )
+                        val hourBoxPress = rememberM3ExpressivePress(
+                            pressedScale = 0.93f,
+                            restingCorner = 18.dp,
+                            pressedCorner = 12.dp
+                        )
                         Surface(
                             onClick = {
                                 SoundAndHaptics.performMechanicalClick(context)
                                 isSelectingHourOnDial = true
                             },
-                            shape = RoundedCornerShape(18.dp),
+                            interactionSource = hourBoxPress.interactionSource,
+                            shape = RoundedCornerShape(hourBoxPress.cornerRadius),
                             color = hourBoxBg,
                             border = if (isSelectingHourOnDial) BorderStroke(2.dp, M3Primary) else null,
                             modifier = Modifier
                                 .size(width = 88.dp, height = 68.dp)
+                                .graphicsLayer {
+                                    scaleX = hourBoxPress.scale
+                                    scaleY = hourBoxPress.scale
+                                }
                                 .testTag("dial_mode_hour")
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -418,16 +429,26 @@ fun AddEditAlarmSheet(
                             animationSpec = tween(180),
                             label = "minBoxBg"
                         )
+                        val minBoxPress = rememberM3ExpressivePress(
+                            pressedScale = 0.93f,
+                            restingCorner = 18.dp,
+                            pressedCorner = 12.dp
+                        )
                         Surface(
                             onClick = {
                                 SoundAndHaptics.performMechanicalClick(context)
                                 isSelectingHourOnDial = false
                             },
-                            shape = RoundedCornerShape(18.dp),
+                            interactionSource = minBoxPress.interactionSource,
+                            shape = RoundedCornerShape(minBoxPress.cornerRadius),
                             color = minBoxBg,
                             border = if (!isSelectingHourOnDial) BorderStroke(2.dp, M3Primary) else null,
                             modifier = Modifier
                                 .size(width = 88.dp, height = 68.dp)
+                                .graphicsLayer {
+                                    scaleX = minBoxPress.scale
+                                    scaleY = minBoxPress.scale
+                                }
                                 .testTag("dial_mode_minute")
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -457,15 +478,30 @@ fun AddEditAlarmSheet(
                             ) {
                                 listOf(false to "AM", true to "PM").forEach { (pmFlag, labelText) ->
                                     val selected = isPm == pmFlag
+                                    val amPmPress = rememberM3ExpressivePress(
+                                        pressedScale = 0.91f,
+                                        restingCorner = 11.dp,
+                                        pressedCorner = 8.dp
+                                    )
+                                    val amPmBg by animateColorAsState(
+                                        targetValue = if (selected) M3PrimaryContainer else Color.Transparent,
+                                        animationSpec = tween(160),
+                                        label = "amPmBg_$labelText"
+                                    )
                                     Surface(
                                         onClick = {
                                             SoundAndHaptics.performMechanicalClick(context)
                                             isPm = pmFlag
                                         },
-                                        shape = RoundedCornerShape(11.dp),
-                                        color = if (selected) M3PrimaryContainer else Color.Transparent,
+                                        interactionSource = amPmPress.interactionSource,
+                                        shape = RoundedCornerShape(amPmPress.cornerRadius),
+                                        color = amPmBg,
                                         modifier = Modifier
                                             .width(52.dp)
+                                            .graphicsLayer {
+                                                scaleX = amPmPress.scale
+                                                scaleY = amPmPress.scale
+                                            }
                                             .testTag("toggle_$labelText")
                                     ) {
                                         Text(
@@ -550,16 +586,26 @@ fun AddEditAlarmSheet(
                         val presetNames = BengaliUtils.presetAlarmLabels(lang)
                         presetNames.forEachIndexed { idx, presetName ->
                             val isSelected = label.trim().equals(presetName, ignoreCase = true)
+                            val labelChipPress = rememberM3ExpressivePress(
+                                pressedScale = 0.90f,
+                                restingCorner = 50.dp,
+                                pressedCorner = 14.dp
+                            )
                             Surface(
                                 onClick = {
                                     SoundAndHaptics.performMechanicalClick(context)
                                     label = presetName
                                 },
-                                shape = RoundedCornerShape(50),
-                                color = if (isSelected) M3PrimaryContainer else M3Surface,
+                                interactionSource = labelChipPress.interactionSource,
+                                shape = RoundedCornerShape(labelChipPress.cornerRadius),
+                                color = if (isSelected || labelChipPress.isPressedOrDipping) M3PrimaryContainer else M3Surface,
                                 border = if (isSelected) BorderStroke(1.2.dp, M3Primary) else null,
                                 modifier = Modifier
                                     .height(38.dp)
+                                    .graphicsLayer {
+                                        scaleX = labelChipPress.scale
+                                        scaleY = labelChipPress.scale
+                                    }
                                     .testTag("preset_alarm_label_$idx")
                             ) {
                                 Row(
@@ -627,16 +673,35 @@ fun AddEditAlarmSheet(
                         val dayLabels = BengaliUtils.dayChipLabels(lang)
                         dayLabels.forEachIndexed { idx, dayText ->
                             val isSelected = selectedDays.contains(idx)
+                            val dayChipPress = rememberM3ExpressivePress(
+                                pressedScale = 0.86f,
+                                restingCorner = 24.dp,
+                                pressedCorner = 12.dp
+                            )
+                            val dayChipBg by animateColorAsState(
+                                targetValue = when {
+                                    isSelected -> M3Primary
+                                    dayChipPress.isPressedOrDipping -> M3PrimaryContainer
+                                    else -> M3Surface
+                                },
+                                animationSpec = tween(150),
+                                label = "dayChipBg_$idx"
+                            )
                             Surface(
                                 onClick = {
                                     SoundAndHaptics.performMechanicalClick(context)
                                     selectedDays = if (isSelected) selectedDays - idx else selectedDays + idx
                                 },
-                                shape = CircleShape,
-                                color = if (isSelected) M3Primary else M3Surface,
+                                interactionSource = dayChipPress.interactionSource,
+                                shape = RoundedCornerShape(dayChipPress.cornerRadius),
+                                color = dayChipBg,
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(42.dp)
+                                    .graphicsLayer {
+                                        scaleX = dayChipPress.scale
+                                        scaleY = dayChipPress.scale
+                                    }
                                     .testTag("day_chip_$idx")
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -664,16 +729,26 @@ fun AddEditAlarmSheet(
                         )
                         presets.forEach { (presetLabel, presetSet) ->
                             val isPresetSelected = selectedDays == presetSet
+                            val repeatPresetPress = rememberM3ExpressivePress(
+                                pressedScale = 0.91f,
+                                restingCorner = 50.dp,
+                                pressedCorner = 14.dp
+                            )
                             Surface(
                                 onClick = {
                                     SoundAndHaptics.performMechanicalClick(context)
                                     selectedDays = presetSet
                                 },
-                                shape = RoundedCornerShape(50),
-                                color = if (isPresetSelected) M3PrimaryContainer else M3Surface,
+                                interactionSource = repeatPresetPress.interactionSource,
+                                shape = RoundedCornerShape(repeatPresetPress.cornerRadius),
+                                color = if (isPresetSelected || repeatPresetPress.isPressedOrDipping) M3PrimaryContainer else M3Surface,
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(38.dp)
+                                    .graphicsLayer {
+                                        scaleX = repeatPresetPress.scale
+                                        scaleY = repeatPresetPress.scale
+                                    }
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
@@ -700,6 +775,11 @@ fun AddEditAlarmSheet(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    val soundSelectorPress = rememberM3ExpressivePress(
+                        pressedScale = 0.96f,
+                        restingCorner = 20.dp,
+                        pressedCorner = 14.dp
+                    )
                     Surface(
                         onClick = {
                             SoundAndHaptics.performMechanicalClick(context)
@@ -709,10 +789,15 @@ fun AddEditAlarmSheet(
                                 previewingKey = null
                             }
                         },
-                        shape = RoundedCornerShape(20.dp),
-                        color = M3Surface,
+                        interactionSource = soundSelectorPress.interactionSource,
+                        shape = RoundedCornerShape(soundSelectorPress.cornerRadius),
+                        color = if (soundSelectorPress.isPressedOrDipping) M3SurfaceContainerHigh else M3Surface,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .graphicsLayer {
+                                scaleX = soundSelectorPress.scale
+                                scaleY = soundSelectorPress.scale
+                            }
                             .testTag("toggle_sound_selector")
                     ) {
                         Row(
@@ -829,6 +914,11 @@ fun AddEditAlarmSheet(
                             SoundAndHaptics.defaultSoundOptions.forEach { option ->
                                 val isSelected = soundType == option.id
                                 val isPlaying = previewingKey == option.id
+                                val soundOptionPress = rememberM3ExpressivePress(
+                                    pressedScale = 0.96f,
+                                    restingCorner = 18.dp,
+                                    pressedCorner = 12.dp
+                                )
                                 Surface(
                                     onClick = {
                                         if (isPlaying) {
@@ -844,10 +934,15 @@ fun AddEditAlarmSheet(
                                             ) { previewingKey = null }
                                         }
                                     },
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = if (isSelected) M3PrimaryContainer else M3Surface,
+                                    interactionSource = soundOptionPress.interactionSource,
+                                    shape = RoundedCornerShape(soundOptionPress.cornerRadius),
+                                    color = if (isSelected || soundOptionPress.isPressedOrDipping) M3PrimaryContainer else M3Surface,
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .graphicsLayer {
+                                            scaleX = soundOptionPress.scale
+                                            scaleY = soundOptionPress.scale
+                                        }
                                         .testTag("sound_option_${option.id}")
                                 ) {
                                     Row(
@@ -920,16 +1015,26 @@ fun AddEditAlarmSheet(
                             listOf(1, 2, 3, 5).forEach { mins ->
                                 val selected = ringDurationMinutes == mins
                                 val chipLabel = if (isEn) "${mins}m" else "${BengaliUtils.toBengaliDigits(mins)} মিঃ"
+                                val durationChipPress = rememberM3ExpressivePress(
+                                    pressedScale = 0.90f,
+                                    restingCorner = 50.dp,
+                                    pressedCorner = 14.dp
+                                )
                                 Surface(
                                     onClick = {
                                         SoundAndHaptics.performMechanicalClick(context)
                                         ringDurationMinutes = mins
                                     },
-                                    shape = RoundedCornerShape(50),
-                                    color = if (selected) M3PrimaryContainer else M3Surface,
+                                    interactionSource = durationChipPress.interactionSource,
+                                    shape = RoundedCornerShape(durationChipPress.cornerRadius),
+                                    color = if (selected || durationChipPress.isPressedOrDipping) M3PrimaryContainer else M3Surface,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(40.dp)
+                                        .graphicsLayer {
+                                            scaleX = durationChipPress.scale
+                                            scaleY = durationChipPress.scale
+                                        }
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
@@ -1015,16 +1120,26 @@ fun AddEditAlarmSheet(
                             ) {
                                 presetSnoozeOptions.forEach { mins ->
                                     val selected = selectedSnoozeMinutes == mins
+                                    val snoozeChipPress = rememberM3ExpressivePress(
+                                        pressedScale = 0.90f,
+                                        restingCorner = 50.dp,
+                                        pressedCorner = 14.dp
+                                    )
                                     Surface(
                                         onClick = {
                                             SoundAndHaptics.performMechanicalClick(context)
                                             selectedSnoozeMinutes = mins
                                         },
-                                        shape = RoundedCornerShape(50),
-                                        color = if (selected) M3PrimaryContainer else M3Surface,
+                                        interactionSource = snoozeChipPress.interactionSource,
+                                        shape = RoundedCornerShape(snoozeChipPress.cornerRadius),
+                                        color = if (selected || snoozeChipPress.isPressedOrDipping) M3PrimaryContainer else M3Surface,
                                         border = if (selected) BorderStroke(1.2.dp, M3Primary) else null,
                                         modifier = Modifier
                                             .height(38.dp)
+                                            .graphicsLayer {
+                                                scaleX = snoozeChipPress.scale
+                                                scaleY = snoozeChipPress.scale
+                                            }
                                             .testTag("snooze_preset_chip_$mins")
                                     ) {
                                         Row(
@@ -1171,6 +1286,20 @@ private fun MaterialInteractiveClockDial(
     } else {
         minute * 6f - 90f
     }
+    val animatedDialAngle = remember { Animatable(selectedAngleDeg) }
+    LaunchedEffect(selectedAngleDeg) {
+        val current = animatedDialAngle.value
+        var diff = (selectedAngleDeg - current) % 360f
+        if (diff > 180f) diff -= 360f
+        if (diff < -180f) diff += 360f
+        animatedDialAngle.animateTo(
+            targetValue = current + diff,
+            animationSpec = spring(
+                dampingRatio = 0.74f,
+                stiffness = 860f
+            )
+        )
+    }
 
     val dialRadiusDp = (dialSize / 2) - 4.dp
     val numberOrbitRadiusDp = dialRadiusDp - 30.dp
@@ -1219,7 +1348,7 @@ private fun MaterialInteractiveClockDial(
                 center = Offset(cx, cy)
             )
 
-            val rad = Math.toRadians(selectedAngleDeg.toDouble())
+            val rad = Math.toRadians(animatedDialAngle.value.toDouble())
             val cosA = cos(rad).toFloat()
             val sinA = sin(rad).toFloat()
 

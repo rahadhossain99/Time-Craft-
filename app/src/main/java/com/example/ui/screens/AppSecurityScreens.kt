@@ -1,8 +1,10 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -15,7 +17,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -174,8 +179,21 @@ fun AppLockScreenOverlay(
     var isVerifyingPin by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var isErrorStatus by remember { mutableStateOf(false) }
+    val pinShakeOffset = remember { Animatable(0f) }
 
     var isFingerprintPromptOpen by remember { mutableStateOf(false) }
+
+    suspend fun triggerPinErrorShake() {
+        SoundAndHaptics.performErrorShakeHaptic(context)
+        pinShakeOffset.snapTo(0f)
+        val targets = listOf(18f, -16f, 12f, -8f, 4f, 0f)
+        targets.forEach { target ->
+            pinShakeOffset.animateTo(
+                targetValue = target,
+                animationSpec = tween(durationMillis = 42)
+            )
+        }
+    }
 
     val lockoutRemainingSec = remember(snapshot, currentTimeMillis) {
         snapshot.computeRemainingLockoutSeconds(currentTimeMillis)
@@ -243,9 +261,9 @@ fun AppLockScreenOverlay(
                 onBiometricUnlockSuccess()
             },
             onFailedAttempt = {
-                SoundAndHaptics.performMechanicalClick(context)
                 statusMessage = if (isEn) "Fingerprint not recognized" else "ফিঙ্গারপ্রিন্ট মেলেনি"
                 isErrorStatus = true
+                lockScope.launch { triggerPinErrorShake() }
             },
             onError = { errMsg ->
                 if (!errMsg.isNullOrBlank()) {
@@ -280,10 +298,10 @@ fun AppLockScreenOverlay(
                         isErrorStatus = false
                         isLockResetMode = false
                     } else {
-                        SoundAndHaptics.performMechanicalClick(context)
                         resetPinInput = ""
                         isErrorStatus = true
                         statusMessage = if (isEn) "Wrong reset code" else "ভুল রিসেট কোড!"
+                        triggerPinErrorShake()
                     }
                     isVerifyingPin = false
                 }
@@ -310,7 +328,6 @@ fun AppLockScreenOverlay(
                         statusMessage = null
                     }
                     is PinVerifyResult.WrongPin -> {
-                        SoundAndHaptics.performMechanicalClick(context)
                         enteredPin = ""
                         val remTries = BengaliUtils.formatNumber(res.remainingBeforeBlock, lang)
                         statusMessage = if (isEn) {
@@ -319,11 +336,11 @@ fun AppLockScreenOverlay(
                             "ভুল পিন • আর $remTries বার সুযোগ আছে"
                         }
                         isErrorStatus = true
+                        triggerPinErrorShake()
                     }
                     is PinVerifyResult.TriggeredLockout -> {
                         AppLockManager.cancelBiometricPrompt()
                         isFingerprintPromptOpen = false
-                        SoundAndHaptics.performMechanicalClick(context)
                         enteredPin = ""
                         val blockLabel = AppLockManager.formatDuration(res.lockoutSeconds, lang)
                         statusMessage = if (isEn) {
@@ -332,6 +349,7 @@ fun AppLockScreenOverlay(
                             "$blockLabel এর জন্য লক হয়েছে"
                         }
                         isErrorStatus = true
+                        triggerPinErrorShake()
                     }
                     is PinVerifyResult.CurrentlyBlocked -> {
                         enteredPin = ""
@@ -342,6 +360,7 @@ fun AppLockScreenOverlay(
                             "$waitLabel অপেক্ষা করুন"
                         }
                         isErrorStatus = true
+                        triggerPinErrorShake()
                     }
                 }
                 isVerifyingPin = false
@@ -410,115 +429,162 @@ fun AppLockScreenOverlay(
                     modifier = Modifier.testTag("lock_screen_title")
                 )
 
-                if (isLockResetMode) {
-                    // 5 Rounded Material 3 Reset Slots (always distinct from 4-digit user PIN)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .widthIn(max = 316.dp)
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp)
-                            .testTag("lock_reset_pin_row")
-                    ) {
-                        for (i in 0 until AppLockManager.RESET_CODE_LENGTH) {
-                            val ch = resetPinInput.getOrNull(i)
-                            val isFilled = ch != null
-                            val slotScale by animateFloatAsState(
-                                targetValue = if (isFilled) 1.05f else 1.0f,
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                    stiffness = Spring.StiffnessMedium
-                                ),
-                                label = "resetSlotScale_$i"
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = if (isFilled) M3PrimaryContainer else M3SurfaceContainerLow,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(54.dp)
-                                    .graphicsLayer {
-                                        scaleX = slotScale
-                                        scaleY = slotScale
-                                    }
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    if (isFilled) {
-                                        Text(
-                                            text = BengaliUtils.formatDigits(ch.toString(), lang),
-                                            style = MaterialTheme.typography.headlineSmall.copy(
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = M3OnPrimaryContainer,
-                                                fontSize = 22.sp
-                                            )
-                                        )
-                                    } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(9.dp)
-                                                .clip(CircleShape)
-                                                .background(M3OnSurfaceVariant.copy(alpha = 0.35f))
-                                        )
+                AnimatedContent(
+                    targetState = isLockResetMode,
+                    transitionSpec = {
+                        (fadeIn(tween(200)) + scaleIn(initialScale = 0.94f, animationSpec = tween(220)))
+                            .togetherWith(fadeOut(tween(150)) + scaleOut(targetScale = 0.95f))
+                    },
+                    label = "lockPinSlotsModeTransition"
+                ) { resetMode ->
+                    if (resetMode) {
+                        // 5 Rounded Material 3 Reset Slots (always distinct from 4-digit user PIN)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .widthIn(max = 316.dp)
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .graphicsLayer {
+                                    translationX = pinShakeOffset.value * density
+                                }
+                                .testTag("lock_reset_pin_row")
+                        ) {
+                            for (i in 0 until AppLockManager.RESET_CODE_LENGTH) {
+                                val ch = resetPinInput.getOrNull(i)
+                                val isFilled = ch != null
+                                val slotScale by animateFloatAsState(
+                                    targetValue = if (isFilled) 1.06f else 1.0f,
+                                    animationSpec = spring(
+                                        dampingRatio = 0.44f,
+                                        stiffness = 520f
+                                    ),
+                                    label = "resetSlotScale_$i"
+                                )
+                                val slotBg by animateColorAsState(
+                                    targetValue = if (isFilled) M3PrimaryContainer else M3SurfaceContainerLow,
+                                    animationSpec = tween(140),
+                                    label = "resetSlotBg_$i"
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = slotBg,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(54.dp)
+                                        .graphicsLayer {
+                                            scaleX = slotScale
+                                            scaleY = slotScale
+                                        }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        AnimatedContent(
+                                            targetState = ch,
+                                            transitionSpec = {
+                                                (scaleIn(
+                                                    initialScale = 0.55f,
+                                                    animationSpec = spring(dampingRatio = 0.45f, stiffness = 600f)
+                                                ) + fadeIn(tween(110))).togetherWith(fadeOut(tween(90)))
+                                            },
+                                            label = "resetSlotDigitPop_$i"
+                                        ) { typedChar ->
+                                            if (typedChar != null) {
+                                                Text(
+                                                    text = BengaliUtils.formatDigits(typedChar.toString(), lang),
+                                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = M3OnPrimaryContainer,
+                                                        fontSize = 22.sp
+                                                    )
+                                                )
+                                            } else {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(9.dp)
+                                                        .clip(CircleShape)
+                                                        .background(M3OnSurfaceVariant.copy(alpha = 0.35f))
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                } else {
-                    // 4 Rounded Material 3 PIN Slots (Shows digits only while typing)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .padding(vertical = 4.dp)
-                            .testTag("lock_pin_dots_row")
-                    ) {
-                        for (i in 0 until AppLockManager.PIN_LENGTH) {
-                            val ch = enteredPin.getOrNull(i)
-                            val isFilled = ch != null
-                            val slotScale by animateFloatAsState(
-                                targetValue = if (isFilled) 1.05f else 1.0f,
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                    stiffness = Spring.StiffnessMedium
-                                ),
-                                label = "pinSlotScale_$i"
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = when {
-                                    isCurrentlyBlocked -> M3ErrorContainer
-                                    isFilled -> M3PrimaryContainer
-                                    else -> M3SurfaceContainerLow
-                                },
-                                modifier = Modifier
-                                    .size(width = 58.dp, height = 58.dp)
-                                    .graphicsLayer {
-                                        scaleX = slotScale
-                                        scaleY = slotScale
-                                    }
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    if (isFilled) {
-                                        Text(
-                                            text = BengaliUtils.formatDigits(ch.toString(), lang),
-                                            style = MaterialTheme.typography.headlineSmall.copy(
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = if (isCurrentlyBlocked) M3OnErrorContainer else M3OnPrimaryContainer,
-                                                fontSize = 24.sp
-                                            )
-                                        )
-                                    } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(10.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    if (isCurrentlyBlocked) M3Error.copy(alpha = 0.5f)
-                                                    else M3OnSurfaceVariant.copy(alpha = 0.35f)
+                    } else {
+                        // 4 Rounded Material 3 PIN Slots (Shows digits only while typing)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .padding(vertical = 4.dp)
+                                .graphicsLayer {
+                                    translationX = pinShakeOffset.value * density
+                                }
+                                .testTag("lock_pin_dots_row")
+                        ) {
+                            for (i in 0 until AppLockManager.PIN_LENGTH) {
+                                val ch = enteredPin.getOrNull(i)
+                                val isFilled = ch != null
+                                val slotScale by animateFloatAsState(
+                                    targetValue = if (isFilled) 1.06f else 1.0f,
+                                    animationSpec = spring(
+                                        dampingRatio = 0.44f,
+                                        stiffness = 520f
+                                    ),
+                                    label = "pinSlotScale_$i"
+                                )
+                                val slotBg by animateColorAsState(
+                                    targetValue = when {
+                                        isCurrentlyBlocked -> M3ErrorContainer
+                                        isFilled -> M3PrimaryContainer
+                                        else -> M3SurfaceContainerLow
+                                    },
+                                    animationSpec = tween(140),
+                                    label = "pinSlotBg_$i"
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = slotBg,
+                                    modifier = Modifier
+                                        .size(width = 58.dp, height = 58.dp)
+                                        .graphicsLayer {
+                                            scaleX = slotScale
+                                            scaleY = slotScale
+                                        }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        AnimatedContent(
+                                            targetState = ch,
+                                            transitionSpec = {
+                                                (scaleIn(
+                                                    initialScale = 0.55f,
+                                                    animationSpec = spring(dampingRatio = 0.45f, stiffness = 600f)
+                                                ) + fadeIn(tween(110))).togetherWith(fadeOut(tween(90)))
+                                            },
+                                            label = "pinSlotDigitPop_$i"
+                                        ) { typedChar ->
+                                            if (typedChar != null) {
+                                                Text(
+                                                    text = BengaliUtils.formatDigits(typedChar.toString(), lang),
+                                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = if (isCurrentlyBlocked) M3OnErrorContainer else M3OnPrimaryContainer,
+                                                        fontSize = 24.sp
+                                                    )
                                                 )
-                                        )
+                                            } else {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(10.dp)
+                                                        .clip(CircleShape)
+                                                        .background(
+                                                            if (isCurrentlyBlocked) M3Error.copy(alpha = 0.5f)
+                                                            else M3OnSurfaceVariant.copy(alpha = 0.35f)
+                                                        )
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -557,21 +623,31 @@ fun AppLockScreenOverlay(
                             )
                         }
                     }
-                } else if (statusMessage != null) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = if (isErrorStatus) M3ErrorContainer else M3PrimaryTint,
-                        modifier = Modifier.testTag("lock_status_message_box")
+                } else {
+                    AnimatedVisibility(
+                        visible = statusMessage != null,
+                        enter = expandVertically(spring(dampingRatio = 0.65f, stiffness = 500f)) +
+                            fadeIn(tween(150)) +
+                            scaleIn(initialScale = 0.90f, animationSpec = spring(dampingRatio = 0.55f, stiffness = 550f)),
+                        exit = shrinkVertically(tween(140)) + fadeOut(tween(120))
                     ) {
-                        Text(
-                            text = statusMessage!!,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.Medium,
-                                color = if (isErrorStatus) M3OnErrorContainer else M3OnPrimaryContainer
-                            ),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
+                        if (statusMessage != null) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (isErrorStatus) M3ErrorContainer else M3PrimaryTint,
+                                modifier = Modifier.testTag("lock_status_message_box")
+                            ) {
+                                Text(
+                                    text = statusMessage!!,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (isErrorStatus) M3OnErrorContainer else M3OnPrimaryContainer
+                                    ),
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }

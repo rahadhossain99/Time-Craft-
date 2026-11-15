@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -250,6 +252,7 @@ fun TimerModuleScreen(
                             text = formattedDigits,
                             digitCellWidth = 24.dp,
                             colonCellWidth = 10.dp,
+                            animateDigits = true,
                             style = MaterialTheme.typography.displayMedium.copy(
                                 fontSize = 36.sp,
                                 fontWeight = FontWeight.Medium,
@@ -317,6 +320,14 @@ fun TimerModuleScreen(
                 }
 
                 // Google Clock Expressive Morphing Start/Pause & Reset Controls
+                val startButtonWeight by animateFloatAsState(
+                    targetValue = if (state.isRunning) 1.65f else 1.35f,
+                    animationSpec = spring(
+                        dampingRatio = 0.58f,
+                        stiffness = 420f
+                    ),
+                    label = "timerStartWeight"
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -335,7 +346,7 @@ fun TimerModuleScreen(
                         },
                         cornerRadius = if (state.isRunning) 20.dp else 50.dp,
                         modifier = Modifier
-                            .weight(1.4f)
+                            .weight(startButtonWeight)
                             .testTag("timer_start_pause_button")
                     ) {
                         Icon(
