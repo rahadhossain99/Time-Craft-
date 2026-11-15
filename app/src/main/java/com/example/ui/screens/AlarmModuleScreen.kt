@@ -54,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -64,8 +65,10 @@ import com.example.data.AlarmEntity
 import com.example.ui.components.GoogleClockBrandIcon
 import com.example.ui.components.GoogleMaterialSwitch
 import com.example.ui.components.M3ElevatedSurfaceCard
+import com.example.ui.components.M3ExpressiveIconButton
 import com.example.ui.components.M3PillBadge
 import com.example.ui.components.M3TonalCard
+import com.example.ui.components.rememberM3ExpressivePress
 import com.example.ui.theme.M3Error
 import com.example.ui.theme.M3ErrorContainer
 import com.example.ui.theme.M3OnError
@@ -180,29 +183,51 @@ fun AlarmModuleScreen(
                 }
             },
             confirmButton = {
+                val confirmPress = rememberM3ExpressivePress(
+                    pressedScale = 0.90f,
+                    restingCorner = 50.dp,
+                    pressedCorner = 16.dp
+                )
                 FilledTonalButton(
                     onClick = {
                         SoundAndHaptics.performMechanicalClick(context)
                         onDeleteAlarm(pendingDelete.id)
                         alarmPendingDelete = null
                     },
+                    interactionSource = confirmPress.interactionSource,
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = M3Error,
                         contentColor = M3OnError
                     ),
-                    shape = RoundedCornerShape(50),
-                    modifier = Modifier.testTag("confirm_delete_alarm_button")
+                    shape = RoundedCornerShape(confirmPress.cornerRadius),
+                    modifier = Modifier
+                        .graphicsLayer {
+                            scaleX = confirmPress.scale
+                            scaleY = confirmPress.scale
+                        }
+                        .testTag("confirm_delete_alarm_button")
                 ) {
                     Text(if (isEn) "Delete" else "ডিলিট করুন")
                 }
             },
             dismissButton = {
+                val dismissPress = rememberM3ExpressivePress(
+                    pressedScale = 0.90f,
+                    restingCorner = 50.dp,
+                    pressedCorner = 16.dp
+                )
                 TextButton(
                     onClick = {
                         SoundAndHaptics.performMechanicalClick(context)
                         alarmPendingDelete = null
                     },
-                    modifier = Modifier.testTag("cancel_delete_alarm_button")
+                    interactionSource = dismissPress.interactionSource,
+                    modifier = Modifier
+                        .graphicsLayer {
+                            scaleX = dismissPress.scale
+                            scaleY = dismissPress.scale
+                        }
+                        .testTag("cancel_delete_alarm_button")
                 ) {
                     Text(
                         text = if (isEn) "Cancel" else "বাতিল",
@@ -249,18 +274,29 @@ fun AlarmModuleScreen(
                                 contentColor = M3OnPrimaryContainer
                             )
 
+                            val previewPress = rememberM3ExpressivePress(
+                                pressedScale = 0.90f,
+                                restingCorner = 50.dp,
+                                pressedCorner = 14.dp
+                            )
                             FilledTonalButton(
                                 onClick = {
                                     SoundAndHaptics.performMechanicalClick(context)
                                     onTestAlarmClick()
                                 },
-                                shape = RoundedCornerShape(50),
+                                interactionSource = previewPress.interactionSource,
+                                shape = RoundedCornerShape(previewPress.cornerRadius),
                                 colors = ButtonDefaults.filledTonalButtonColors(
                                     containerColor = M3Surface,
                                     contentColor = M3Primary
                                 ),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                modifier = Modifier.testTag("test_alarm_button")
+                                modifier = Modifier
+                                    .graphicsLayer {
+                                        scaleX = previewPress.scale
+                                        scaleY = previewPress.scale
+                                    }
+                                    .testTag("test_alarm_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.NotificationsActive,
@@ -427,11 +463,8 @@ fun AlarmModuleScreen(
                                     )
                                 }
                             }
-                            IconButton(
-                                onClick = {
-                                    SoundAndHaptics.performMechanicalClick(context)
-                                    onCancelOneTimeSnooze()
-                                },
+                            M3ExpressiveIconButton(
+                                onClick = onCancelOneTimeSnooze,
                                 modifier = Modifier.testTag("cancel_snooze_button")
                             ) {
                                 Icon(
@@ -569,11 +602,8 @@ fun AlarmModuleScreen(
                                 )
                             }
 
-                            IconButton(
-                                onClick = {
-                                    SoundAndHaptics.performMechanicalClick(context)
-                                    alarmPendingDelete = alarm
-                                },
+                            M3ExpressiveIconButton(
+                                onClick = { alarmPendingDelete = alarm },
                                 modifier = Modifier
                                     .size(34.dp)
                                     .testTag("delete_alarm_${alarm.id}")
@@ -731,13 +761,19 @@ fun AlarmModuleScreen(
             }
         }
 
-        // Google Clock Material 3 Large Rounded Squircle Extended FAB
+        // Google Clock Material 3 Expressive Morphing Extended FAB
+        val fabPressState = rememberM3ExpressivePress(
+            pressedScale = 0.90f,
+            restingCorner = 24.dp,
+            pressedCorner = 14.dp
+        )
         ExtendedFloatingActionButton(
             onClick = {
                 SoundAndHaptics.performMechanicalClick(context)
                 onAddAlarmClick()
             },
-            shape = RoundedCornerShape(24.dp),
+            interactionSource = fabPressState.interactionSource,
+            shape = RoundedCornerShape(fabPressState.cornerRadius),
             containerColor = M3Primary,
             contentColor = M3OnPrimary,
             elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
@@ -759,6 +795,10 @@ fun AlarmModuleScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 20.dp, bottom = 20.dp)
+                .graphicsLayer {
+                    scaleX = fabPressState.scale
+                    scaleY = fabPressState.scale
+                }
                 .testTag("add_alarm_button")
         )
     }

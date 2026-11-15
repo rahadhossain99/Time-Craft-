@@ -116,11 +116,14 @@ import com.example.security.PinChangeResult
 import com.example.security.PinVerifyResult
 import com.example.ui.components.GoogleMaterialSwitch
 import com.example.ui.components.M3ElevatedSurfaceCard
+import com.example.ui.components.M3ExpressiveIconButton
+import com.example.ui.components.M3ExpressiveSurfaceButton
 import com.example.ui.components.M3OutlinedPillButton
 import com.example.ui.components.M3PillBadge
 import com.example.ui.components.M3PrimaryPillButton
 import com.example.ui.components.M3TonalCard
 import com.example.ui.components.M3TonalPillButton
+import com.example.ui.components.rememberM3ExpressivePress
 import com.example.ui.theme.M3Background
 import com.example.ui.theme.M3Error
 import com.example.ui.theme.M3ErrorContainer
@@ -617,16 +620,18 @@ fun AppLockScreenOverlay(
 
             // 4. Compact Lock Screen Reset / Back to PIN Option
             if (!isLockResetMode) {
-                Surface(
+                M3ExpressiveSurfaceButton(
                     onClick = {
-                        SoundAndHaptics.performMechanicalClick(context)
                         closeSideFingerprintScanner(clearStatus = true)
                         enteredPin = ""
                         resetPinInput = ""
                         isLockResetMode = true
                     },
-                    shape = RoundedCornerShape(50),
-                    color = M3SurfaceContainerLow,
+                    restingCorner = 50.dp,
+                    pressedCorner = 16.dp,
+                    pressedScale = 0.90f,
+                    containerColor = M3SurfaceContainerLow,
+                    pressedContainerColor = M3PrimaryContainer,
                     contentColor = M3OnSurfaceVariant,
                     modifier = Modifier
                         .defaultMinSize(minHeight = 48.dp)
@@ -653,16 +658,18 @@ fun AppLockScreenOverlay(
                     }
                 }
             } else {
-                Surface(
+                M3ExpressiveSurfaceButton(
                     onClick = {
-                        SoundAndHaptics.performMechanicalClick(context)
                         resetPinInput = ""
                         statusMessage = null
                         isErrorStatus = false
                         isLockResetMode = false
                     },
-                    shape = RoundedCornerShape(50),
-                    color = M3SurfaceContainerLow,
+                    restingCorner = 50.dp,
+                    pressedCorner = 16.dp,
+                    pressedScale = 0.90f,
+                    containerColor = M3SurfaceContainerLow,
+                    pressedContainerColor = M3PrimaryContainer,
                     contentColor = M3OnSurfaceVariant,
                     modifier = Modifier
                         .defaultMinSize(minHeight = 48.dp)
@@ -779,11 +786,19 @@ private fun FingerprintIconTriggerAndScannerSection(
             }
         }
 
+        val fpPressState = rememberM3ExpressivePress(
+            enabled = !isBlocked,
+            pressedScale = 0.86f,
+            restingCorner = 31.dp,
+            pressedCorner = 18.dp
+        )
+
         Surface(
-            shape = CircleShape,
+            shape = RoundedCornerShape(fpPressState.cornerRadius),
             color = when {
                 isBlocked -> M3SurfaceContainer
                 isScannerOpen -> scanBlue.copy(alpha = 0.14f)
+                fpPressState.isPressedOrDipping -> M3PrimaryContainer
                 else -> M3SurfaceContainerLow
             },
             border = if (isScannerOpen && !isBlocked) {
@@ -791,8 +806,17 @@ private fun FingerprintIconTriggerAndScannerSection(
             } else null,
             modifier = Modifier
                 .size(62.dp)
-                .clip(CircleShape)
-                .clickable(enabled = !isBlocked, role = Role.Button) {
+                .graphicsLayer {
+                    scaleX = fpPressState.scale
+                    scaleY = fpPressState.scale
+                }
+                .clip(RoundedCornerShape(fpPressState.cornerRadius))
+                .clickable(
+                    interactionSource = fpPressState.interactionSource,
+                    indication = null,
+                    enabled = !isBlocked,
+                    role = Role.Button
+                ) {
                     onActivateScanner()
                 }
                 .testTag("fingerprint_unlock_sensor")
@@ -827,7 +851,9 @@ private fun FingerprintIconTriggerAndScannerSection(
 }
 
 /**
- * Pure Google Material 3 Pill-Shaped In-App Numeric Keypad (0-9, Clear, Backspace).
+ * Pure Google Material 3 Expressive Pill-Shaped In-App Numeric Keypad (0-9, Clear, Backspace).
+ * Resting appearance is 100% clean and borderless; pressing any key morphs corners (50.dp -> 16.dp)
+ * and rebounds with a Google Pixel spring bounce.
  */
 @Composable
 private fun CustomInAppMaterialPinKeypad(
@@ -859,37 +885,33 @@ private fun CustomInAppMaterialPinKeypad(
             ) {
                 row.forEach { engDigit ->
                     val label = BengaliUtils.formatDigits(engDigit.toString(), lang)
-                    val interactionSource = remember { MutableInteractionSource() }
-                    val isPressed by interactionSource.collectIsPressedAsState()
-                    val scale by animateFloatAsState(
-                        targetValue = if (isPressed && enabled) 0.93f else 1f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        ),
-                        label = "pinKeyScale_$engDigit"
+                    val pressState = rememberM3ExpressivePress(
+                        enabled = enabled,
+                        pressedScale = 0.88f,
+                        restingCorner = 50.dp,
+                        pressedCorner = 16.dp
                     )
                     val keyBg by animateColorAsState(
                         targetValue = when {
                             !enabled -> M3SurfaceContainer
-                            isPressed -> M3PrimaryContainer
+                            pressState.isPressedOrDipping -> M3PrimaryContainer
                             else -> M3SurfaceContainerLow
                         },
-                        animationSpec = tween(120),
+                        animationSpec = tween(100),
                         label = "pinKeyBg_$engDigit"
                     )
                     Surface(
                         onClick = { onDigitClick(engDigit) },
-                        interactionSource = interactionSource,
+                        interactionSource = pressState.interactionSource,
                         enabled = enabled,
-                        shape = RoundedCornerShape(50),
+                        shape = RoundedCornerShape(pressState.cornerRadius),
                         color = keyBg,
                         modifier = Modifier
                             .weight(1f)
                             .height(58.dp)
                             .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
+                                scaleX = pressState.scale
+                                scaleY = pressState.scale
                             }
                             .testTag("${keyTagPrefix}_$engDigit")
                     ) {
@@ -912,14 +934,30 @@ private fun CustomInAppMaterialPinKeypad(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            val clearPressState = rememberM3ExpressivePress(
+                enabled = enabled,
+                pressedScale = 0.88f,
+                restingCorner = 50.dp,
+                pressedCorner = 16.dp
+            )
+            val clearBg by animateColorAsState(
+                targetValue = if (clearPressState.isPressedOrDipping && enabled) M3PrimaryContainer else M3SurfaceContainer,
+                animationSpec = tween(100),
+                label = "pinKeyClearBg"
+            )
             Surface(
                 onClick = onClearClick,
+                interactionSource = clearPressState.interactionSource,
                 enabled = enabled,
-                shape = RoundedCornerShape(50),
-                color = M3SurfaceContainer,
+                shape = RoundedCornerShape(clearPressState.cornerRadius),
+                color = clearBg,
                 modifier = Modifier
                     .weight(1f)
                     .height(58.dp)
+                    .graphicsLayer {
+                        scaleX = clearPressState.scale
+                        scaleY = clearPressState.scale
+                    }
                     .testTag("${keyTagPrefix}_clear")
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -933,28 +971,33 @@ private fun CustomInAppMaterialPinKeypad(
                 }
             }
 
-            val zeroInteraction = remember { MutableInteractionSource() }
-            val zeroPressed by zeroInteraction.collectIsPressedAsState()
-            val zeroScale by animateFloatAsState(
-                targetValue = if (zeroPressed && enabled) 0.93f else 1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMedium
-                ),
-                label = "pinKeyScale_0"
+            val zeroPressState = rememberM3ExpressivePress(
+                enabled = enabled,
+                pressedScale = 0.88f,
+                restingCorner = 50.dp,
+                pressedCorner = 16.dp
+            )
+            val zeroBg by animateColorAsState(
+                targetValue = when {
+                    !enabled -> M3SurfaceContainer
+                    zeroPressState.isPressedOrDipping -> M3PrimaryContainer
+                    else -> M3SurfaceContainerLow
+                },
+                animationSpec = tween(100),
+                label = "pinKeyBg_0"
             )
             Surface(
                 onClick = { onDigitClick('0') },
-                interactionSource = zeroInteraction,
+                interactionSource = zeroPressState.interactionSource,
                 enabled = enabled,
-                shape = RoundedCornerShape(50),
-                color = if (zeroPressed && enabled) M3PrimaryContainer else M3SurfaceContainerLow,
+                shape = RoundedCornerShape(zeroPressState.cornerRadius),
+                color = zeroBg,
                 modifier = Modifier
                     .weight(1f)
                     .height(58.dp)
                     .graphicsLayer {
-                        scaleX = zeroScale
-                        scaleY = zeroScale
+                        scaleX = zeroPressState.scale
+                        scaleY = zeroPressState.scale
                     }
                     .testTag("${keyTagPrefix}_0")
             ) {
@@ -970,14 +1013,34 @@ private fun CustomInAppMaterialPinKeypad(
                 }
             }
 
+            val backspacePressState = rememberM3ExpressivePress(
+                enabled = enabled,
+                pressedScale = 0.88f,
+                restingCorner = 50.dp,
+                pressedCorner = 16.dp
+            )
+            val backspaceBg by animateColorAsState(
+                targetValue = if (backspacePressState.isPressedOrDipping && enabled) {
+                    M3Primary.copy(alpha = 0.25f)
+                } else {
+                    M3PrimaryContainer
+                },
+                animationSpec = tween(100),
+                label = "pinKeyBackspaceBg"
+            )
             Surface(
                 onClick = onBackspaceClick,
+                interactionSource = backspacePressState.interactionSource,
                 enabled = enabled,
-                shape = RoundedCornerShape(50),
-                color = M3PrimaryContainer,
+                shape = RoundedCornerShape(backspacePressState.cornerRadius),
+                color = backspaceBg,
                 modifier = Modifier
                     .weight(1f)
                     .height(58.dp)
+                    .graphicsLayer {
+                        scaleX = backspacePressState.scale
+                        scaleY = backspacePressState.scale
+                    }
                     .testTag("${keyTagPrefix}_backspace")
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -1295,11 +1358,8 @@ fun SecuritySettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    IconButton(
-                        onClick = {
-                            SoundAndHaptics.performMechanicalClick(context)
-                            onBack()
-                        },
+                    M3ExpressiveIconButton(
+                        onClick = onBack,
                         modifier = Modifier
                             .size(48.dp)
                             .testTag("close_security_settings_button")
@@ -1716,17 +1776,19 @@ fun SecuritySettingsScreen(
                         else -> if (isEn) "$sliderDurationSec sec" else "${BengaliUtils.toBengaliDigits(sliderDurationSec)} সেকেন্ড"
                     }
 
-                    Surface(
+                    M3ExpressiveSurfaceButton(
                         onClick = {
-                            SoundAndHaptics.performMechanicalClick(context)
                             isTimerSoundExpanded = !isTimerSoundExpanded
                             if (!isTimerSoundExpanded) {
                                 SoundAndHaptics.stopAllPlayback(forceStopAlarm = false)
                                 previewingTimerSoundId = null
                             }
                         },
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (isTimerSoundExpanded) M3PrimaryContainer else M3Surface,
+                        restingCorner = 20.dp,
+                        pressedCorner = 14.dp,
+                        pressedScale = 0.96f,
+                        containerColor = if (isTimerSoundExpanded) M3PrimaryContainer else M3Surface,
+                        pressedContainerColor = M3PrimaryContainer,
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 56.dp)
@@ -1888,6 +1950,11 @@ fun SecuritySettingsScreen(
                             SoundAndHaptics.defaultSoundOptions.forEach { option ->
                                 val isChosen = selectedTimerSoundId == option.id
                                 val isPlaying = previewingTimerSoundId == option.id
+                                val optionPress = rememberM3ExpressivePress(
+                                    pressedScale = 0.96f,
+                                    restingCorner = 18.dp,
+                                    pressedCorner = 12.dp
+                                )
                                 Surface(
                                     onClick = {
                                         if (isPlaying) {
@@ -1905,10 +1972,15 @@ fun SecuritySettingsScreen(
                                             ) { previewingTimerSoundId = null }
                                         }
                                     },
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = if (isChosen) M3PrimaryContainer else M3Surface,
+                                    interactionSource = optionPress.interactionSource,
+                                    shape = RoundedCornerShape(optionPress.cornerRadius),
+                                    color = if (isChosen || optionPress.isPressedOrDipping) M3PrimaryContainer else M3Surface,
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .graphicsLayer {
+                                            scaleX = optionPress.scale
+                                            scaleY = optionPress.scale
+                                        }
                                         .testTag("timer_sound_option_${option.id}")
                                 ) {
                                     Row(
@@ -1967,15 +2039,17 @@ fun SecuritySettingsScreen(
                             }
 
                             if (selectedTimerSoundId != SoundAndHaptics.TIMER_SOUND_SYSTEM_DEFAULT) {
-                                Surface(
+                                M3ExpressiveSurfaceButton(
                                     onClick = {
-                                        SoundAndHaptics.performMechanicalClick(context)
                                         SoundAndHaptics.stopAllPlayback(forceStopAlarm = false)
                                         previewingTimerSoundId = null
                                         onSelectTimerSound(SoundAndHaptics.TIMER_SOUND_SYSTEM_DEFAULT)
                                     },
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = M3SurfaceContainerHigh,
+                                    restingCorner = 16.dp,
+                                    pressedCorner = 12.dp,
+                                    pressedScale = 0.95f,
+                                    containerColor = M3SurfaceContainerHigh,
+                                    pressedContainerColor = M3PrimaryContainer,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("timer_sound_reset_default_btn")
@@ -2109,9 +2183,8 @@ fun SecuritySettingsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Surface(
+                            M3ExpressiveSurfaceButton(
                                 onClick = {
-                                    SoundAndHaptics.performMechanicalClick(context)
                                     isPinSectionExpanded = !isPinSectionExpanded
                                     if (!isPinSectionExpanded) {
                                         oldPinInput = ""
@@ -2134,8 +2207,11 @@ fun SecuritySettingsScreen(
                                         }
                                     }
                                 },
-                                shape = RoundedCornerShape(20.dp),
-                                color = if (isPinSectionExpanded) M3PrimaryContainer else M3Surface,
+                                restingCorner = 20.dp,
+                                pressedCorner = 14.dp,
+                                pressedScale = 0.96f,
+                                containerColor = if (isPinSectionExpanded) M3PrimaryContainer else M3Surface,
+                                pressedContainerColor = M3PrimaryContainer,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .defaultMinSize(minHeight = 56.dp)
@@ -3127,12 +3203,22 @@ private fun FingerprintSlotRow(
                         modifier = Modifier.testTag("fingerprint_slot_${slotNumber}_confirmed_badge")
                     )
 
+                    val removePressState = rememberM3ExpressivePress(
+                        pressedScale = 0.89f,
+                        restingCorner = 50.dp,
+                        pressedCorner = 14.dp
+                    )
                     Surface(
                         onClick = onRemoveClick,
-                        shape = RoundedCornerShape(50),
+                        interactionSource = removePressState.interactionSource,
+                        shape = RoundedCornerShape(removePressState.cornerRadius),
                         color = M3ErrorContainer,
                         modifier = Modifier
                             .defaultMinSize(minHeight = 38.dp)
+                            .graphicsLayer {
+                                scaleX = removePressState.scale
+                                scaleY = removePressState.scale
+                            }
                             .testTag("remove_fingerprint_slot_$slotNumber")
                     ) {
                         Row(
@@ -3157,12 +3243,22 @@ private fun FingerprintSlotRow(
                     }
                 }
             } else {
+                val enrollPressState = rememberM3ExpressivePress(
+                    pressedScale = 0.89f,
+                    restingCorner = 50.dp,
+                    pressedCorner = 14.dp
+                )
                 Surface(
                     onClick = onEnrollClick,
-                    shape = RoundedCornerShape(50),
+                    interactionSource = enrollPressState.interactionSource,
+                    shape = RoundedCornerShape(enrollPressState.cornerRadius),
                     color = if (isPinSet) M3PrimaryContainer else M3SurfaceContainerHigh,
                     modifier = Modifier
                         .defaultMinSize(minHeight = 38.dp)
+                        .graphicsLayer {
+                            scaleX = enrollPressState.scale
+                            scaleY = enrollPressState.scale
+                        }
                         .testTag("enroll_fingerprint_slot_$slotNumber")
                 ) {
                     Row(

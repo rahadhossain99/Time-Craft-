@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +48,7 @@ import com.example.ui.components.M3TonalCard
 import com.example.ui.components.M3TonalPillButton
 import com.example.ui.components.MaterialCollapsibleNumericKeypad
 import com.example.ui.components.TabularDigitsText
+import com.example.ui.components.rememberM3ExpressivePress
 import com.example.ui.theme.M3Error
 import com.example.ui.theme.M3ErrorContainer
 import com.example.ui.theme.M3OnPrimary
@@ -275,19 +277,29 @@ fun TimerModuleScreen(
                 ) {
                     listOf(1, 5, 10).forEach { mins ->
                         val chipLabel = if (isEn) "+${mins}:00" else "+${BengaliUtils.toBengaliDigits(mins)} মিঃ"
+                        val chipPress = rememberM3ExpressivePress(
+                            pressedScale = 0.89f,
+                            restingCorner = 50.dp,
+                            pressedCorner = 14.dp
+                        )
                         FilledTonalButton(
                             onClick = {
                                 SoundAndHaptics.performMechanicalClick(context)
                                 onAddMinutes(mins)
                             },
-                            shape = RoundedCornerShape(50),
+                            interactionSource = chipPress.interactionSource,
+                            shape = RoundedCornerShape(chipPress.cornerRadius),
                             colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = M3Surface,
+                                containerColor = if (chipPress.isPressedOrDipping) M3PrimaryContainer else M3Surface,
                                 contentColor = M3Primary
                             ),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .weight(1f)
+                                .graphicsLayer {
+                                    scaleX = chipPress.scale
+                                    scaleY = chipPress.scale
+                                }
                                 .testTag("timer_preset_$mins")
                         ) {
                             Icon(
@@ -392,18 +404,28 @@ fun TimerModuleScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     val isMinActive = isKeypadExpanded && activeTarget == TimerKeypadTarget.MINUTES
+                    val minBoxPress = rememberM3ExpressivePress(
+                        pressedScale = 0.94f,
+                        restingCorner = 20.dp,
+                        pressedCorner = 14.dp
+                    )
                     Surface(
                         onClick = {
                             SoundAndHaptics.performMechanicalClick(context)
                             activeTarget = TimerKeypadTarget.MINUTES
                             isKeypadExpanded = true
                         },
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (isMinActive) M3PrimaryContainer else M3Surface,
+                        interactionSource = minBoxPress.interactionSource,
+                        shape = RoundedCornerShape(minBoxPress.cornerRadius),
+                        color = if (isMinActive || minBoxPress.isPressedOrDipping) M3PrimaryContainer else M3Surface,
                         border = if (isMinActive) BorderStroke(1.5.dp, M3Primary) else null,
                         modifier = Modifier
                             .weight(1f)
                             .height(66.dp)
+                            .graphicsLayer {
+                                scaleX = minBoxPress.scale
+                                scaleY = minBoxPress.scale
+                            }
                             .testTag("timer_custom_min_box")
                     ) {
                         Column(
@@ -433,18 +455,28 @@ fun TimerModuleScreen(
                     }
 
                     val isSecActive = isKeypadExpanded && activeTarget == TimerKeypadTarget.SECONDS
+                    val secBoxPress = rememberM3ExpressivePress(
+                        pressedScale = 0.94f,
+                        restingCorner = 20.dp,
+                        pressedCorner = 14.dp
+                    )
                     Surface(
                         onClick = {
                             SoundAndHaptics.performMechanicalClick(context)
                             activeTarget = TimerKeypadTarget.SECONDS
                             isKeypadExpanded = true
                         },
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (isSecActive) M3PrimaryContainer else M3Surface,
+                        interactionSource = secBoxPress.interactionSource,
+                        shape = RoundedCornerShape(secBoxPress.cornerRadius),
+                        color = if (isSecActive || secBoxPress.isPressedOrDipping) M3PrimaryContainer else M3Surface,
                         border = if (isSecActive) BorderStroke(1.5.dp, M3Primary) else null,
                         modifier = Modifier
                             .weight(1f)
                             .height(66.dp)
+                            .graphicsLayer {
+                                scaleX = secBoxPress.scale
+                                scaleY = secBoxPress.scale
+                            }
                             .testTag("timer_custom_sec_box")
                     ) {
                         Column(

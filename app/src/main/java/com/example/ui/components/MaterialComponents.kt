@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -16,7 +17,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -42,6 +43,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -49,8 +51,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -87,9 +94,210 @@ import com.example.util.AppLanguage
 import com.example.util.BengaliUtils
 import com.example.util.LocalAppLanguage
 import com.example.util.SoundAndHaptics
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import java.util.Calendar
 import kotlin.math.cos
 import kotlin.math.sin
+
+/**
+ * Google Material 3 Expressive Press & Shape-Morphing Physics State.
+ * Ensures every button tap — even a quick 15ms tap — visibly compresses, morphs its
+ * corner radius (pill <-> squircle), triggers a subtle touch-down micro-haptic,
+ * and rebounds with a lively underdamped spring overshoot.
+ */
+@Stable
+class M3ExpressivePressState(
+    val interactionSource: MutableInteractionSource,
+    private val scaleAnim: Animatable<Float, *>,
+    val isPressedOrDipping: Boolean,
+    val cornerRadius: Dp
+) {
+    val scale: Float
+        get() = scaleAnim.value
+}
+
+@Composable
+fun rememberM3ExpressivePress(
+    enabled: Boolean = true,
+    pressedScale: Float = 0.91f,
+    restingCorner: Dp = 50.dp,
+    pressedCorner: Dp = 16.dp,
+    enableTouchDownHaptic: Boolean = true
+): M3ExpressivePressState {
+    val context = LocalContext.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val scaleAnim = remember { Animatable(1f) }
+    var isPressedOrDipping by remember { mutableStateOf(false) }
+
+    LaunchedEffect(interactionSource, enabled) {
+        if (!enabled) {
+            isPressedOrDipping = false
+            scaleAnim.snapTo(1f)
+            return@LaunchedEffect
+        }
+        var activeAnimJob: Job? = null
+        interactionSource.interactions.collect { interaction ->
+            when (interaction) {
+                is PressInteraction.Press -> {
+                    if (enableTouchDownHaptic) {
+                        SoundAndHaptics.performLightTouchDownHaptic(context)
+                    }
+                    isPressedOrDipping = true
+                    activeAnimJob?.cancel()
+                    activeAnimJob = launch {
+                        scaleAnim.animateTo(
+                            targetValue = pressedScale,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = 1400f
+                            )
+                        )
+                    }
+                }
+                is PressInteraction.Release -> {
+                    activeAnimJob?.cancel()
+                    activeAnimJob = launch {
+                        // Guarantee visible compression even on ultra-fast finger taps
+                        if (scaleAnim.value > pressedScale + 0.025f) {
+                            scaleAnim.animateTo(
+                                targetValue = pressedScale,
+                                animationSpec = tween(durationMillis = 40)
+                            )
+                        }
+                        isPressedOrDipping = false
+                        // Expressive Google Material 3 bouncy spring rebound
+                        scaleAnim.animateTo(
+                            targetValue = 1f,
+                            animationSpec = spring(
+                                dampingRatio = 0.44f,
+                                stiffness = 520f
+                            )
+                        )
+                    }
+                }
+                is PressInteraction.Cancel -> {
+                    isPressedOrDipping = false
+                    activeAnimJob?.cancel()
+                    activeAnimJob = launch {
+                        scaleAnim.animateTo(
+                            targetValue = 1f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    val animatedCorner by animateDpAsState(
+        targetValue = if (isPressedOrDipping && enabled) pressedCorner else restingCorner,
+        animationSpec = spring(
+            dampingRatio = 0.55f,
+            stiffness = 700f
+        ),
+        label = "m3ExpressiveCorner"
+    )
+
+    return remember(interactionSource, scaleAnim, isPressedOrDipping, animatedCorner) {
+        M3ExpressivePressState(
+            interactionSource = interactionSource,
+            scaleAnim = scaleAnim,
+            isPressedOrDipping = isPressedOrDipping,
+            cornerRadius = animatedCorner
+        )
+    }
+}
+
+/**
+ * Reusable Material 3 Expressive Surface Button with spring physics, corner morphing,
+ * optional pressed container tint, and two-stage hardware haptics + mechanical click sound.
+ */
+@Composable
+fun M3ExpressiveSurfaceButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    restingCorner: Dp = 50.dp,
+    pressedCorner: Dp = 16.dp,
+    pressedScale: Float = 0.90f,
+    containerColor: Color = M3SurfaceContainerLow,
+    pressedContainerColor: Color = containerColor,
+    contentColor: Color = M3OnSurface,
+    border: BorderStroke? = null,
+    tonalElevation: Dp = 0.dp,
+    shadowElevation: Dp = 0.dp,
+    content: @Composable () -> Unit
+) {
+    val context = LocalContext.current
+    val pressState = rememberM3ExpressivePress(
+        enabled = enabled,
+        pressedScale = pressedScale,
+        restingCorner = restingCorner,
+        pressedCorner = pressedCorner
+    )
+    val animatedBg by animateColorAsState(
+        targetValue = if (pressState.isPressedOrDipping && enabled) pressedContainerColor else containerColor,
+        animationSpec = tween(durationMillis = 110),
+        label = "m3ExpressiveSurfaceBg"
+    )
+
+    Surface(
+        onClick = {
+            SoundAndHaptics.performMechanicalClick(context)
+            onClick()
+        },
+        enabled = enabled,
+        interactionSource = pressState.interactionSource,
+        shape = RoundedCornerShape(pressState.cornerRadius),
+        color = animatedBg,
+        contentColor = contentColor,
+        border = border,
+        tonalElevation = tonalElevation,
+        shadowElevation = shadowElevation,
+        modifier = modifier.graphicsLayer {
+            scaleX = pressState.scale
+            scaleY = pressState.scale
+        },
+        content = content
+    )
+}
+
+/**
+ * Reusable Material 3 Expressive IconButton with spring bounce and mechanical haptics.
+ */
+@Composable
+fun M3ExpressiveIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    pressedScale: Float = 0.86f,
+    content: @Composable () -> Unit
+) {
+    val context = LocalContext.current
+    val pressState = rememberM3ExpressivePress(
+        enabled = enabled,
+        pressedScale = pressedScale,
+        restingCorner = 50.dp,
+        pressedCorner = 16.dp
+    )
+    IconButton(
+        onClick = {
+            SoundAndHaptics.performMechanicalClick(context)
+            onClick()
+        },
+        enabled = enabled,
+        interactionSource = pressState.interactionSource,
+        modifier = modifier.graphicsLayer {
+            scaleX = pressState.scale
+            scaleY = pressState.scale
+        },
+        content = content
+    )
+}
 
 /**
  * Authentic Google Clock Material 3 Live Vector Emblem.
@@ -224,7 +432,8 @@ fun GoogleClockBrandIcon(
 }
 
 /**
- * Official Android 14/15 Google Material 3 Switch with Checkmark / Close thumb icon.
+ * Official Android 15/16 Google Material 3 Expressive Switch with Checkmark / Close thumb icon,
+ * directional rise/fall hardware haptics, and spring bounce feedback.
  */
 @Composable
 fun GoogleMaterialSwitch(
@@ -234,27 +443,49 @@ fun GoogleMaterialSwitch(
     enabled: Boolean = true
 ) {
     val context = LocalContext.current
+    val pressState = rememberM3ExpressivePress(
+        enabled = enabled,
+        pressedScale = 0.90f,
+        restingCorner = 50.dp,
+        pressedCorner = 50.dp
+    )
+    val thumbBounce = remember { Animatable(1f) }
+    var initialized by remember { mutableStateOf(false) }
+
+    LaunchedEffect(checked) {
+        if (!initialized) {
+            initialized = true
+            return@LaunchedEffect
+        }
+        thumbBounce.snapTo(0.82f)
+        thumbBounce.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = 0.42f,
+                stiffness = 540f
+            )
+        )
+    }
+
     Switch(
         checked = checked,
         onCheckedChange = { next ->
-            SoundAndHaptics.performMechanicalClick(context)
+            SoundAndHaptics.performSwitchToggleHaptic(context, next)
             onCheckedChange(next)
         },
+        interactionSource = pressState.interactionSource,
         enabled = enabled,
         thumbContent = {
-            if (checked) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = null,
-                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                )
-            }
+            Icon(
+                imageVector = if (checked) Icons.Rounded.Check else Icons.Rounded.Close,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(SwitchDefaults.IconSize)
+                    .graphicsLayer {
+                        scaleX = thumbBounce.value
+                        scaleY = thumbBounce.value
+                    }
+            )
         },
         colors = SwitchDefaults.colors(
             checkedThumbColor = M3OnPrimary,
@@ -265,7 +496,10 @@ fun GoogleMaterialSwitch(
             uncheckedBorderColor = Color.Transparent,
             uncheckedIconColor = M3OnSurfaceVariant
         ),
-        modifier = modifier
+        modifier = modifier.graphicsLayer {
+            scaleX = pressState.scale * (0.94f + 0.06f * thumbBounce.value)
+            scaleY = pressState.scale * (0.94f + 0.06f * thumbBounce.value)
+        }
     )
 }
 
@@ -282,7 +516,6 @@ fun M3ElevatedSurfaceCard(
     content: @Composable BoxScope.() -> Unit
 ) {
     val context = LocalContext.current
-    val shape = RoundedCornerShape(cornerRadius)
     val animatedContainerColor by animateColorAsState(
         targetValue = containerColor,
         animationSpec = tween(220),
@@ -295,27 +528,22 @@ fun M3ElevatedSurfaceCard(
     }
 
     if (onClick != null) {
-        val interactionSource = remember { MutableInteractionSource() }
-        val isPressed by interactionSource.collectIsPressedAsState()
-        val scale by animateFloatAsState(
-            targetValue = if (isPressed) 0.98f else 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMedium
-            ),
-            label = "m3CardScale"
+        val pressState = rememberM3ExpressivePress(
+            pressedScale = 0.96f,
+            restingCorner = cornerRadius,
+            pressedCorner = (cornerRadius - 6.dp).coerceAtLeast(14.dp)
         )
         Surface(
             onClick = {
                 SoundAndHaptics.performMechanicalClick(context)
                 onClick()
             },
-            interactionSource = interactionSource,
+            interactionSource = pressState.interactionSource,
             modifier = modifier.graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                scaleX = pressState.scale
+                scaleY = pressState.scale
             },
-            shape = shape,
+            shape = RoundedCornerShape(pressState.cornerRadius),
             color = animatedContainerColor,
             tonalElevation = tonalElevation,
             shadowElevation = shadowElevation,
@@ -326,7 +554,7 @@ fun M3ElevatedSurfaceCard(
     } else {
         Surface(
             modifier = modifier,
-            shape = shape,
+            shape = RoundedCornerShape(cornerRadius),
             color = animatedContainerColor,
             tonalElevation = tonalElevation,
             shadowElevation = shadowElevation,
@@ -348,7 +576,6 @@ fun M3TonalCard(
     content: @Composable BoxScope.() -> Unit
 ) {
     val context = LocalContext.current
-    val shape = RoundedCornerShape(cornerRadius)
     val animatedContainerColor by animateColorAsState(
         targetValue = containerColor,
         animationSpec = tween(220),
@@ -361,27 +588,22 @@ fun M3TonalCard(
     }
 
     if (onClick != null) {
-        val interactionSource = remember { MutableInteractionSource() }
-        val isPressed by interactionSource.collectIsPressedAsState()
-        val scale by animateFloatAsState(
-            targetValue = if (isPressed) 0.98f else 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMedium
-            ),
-            label = "m3TonalCardScale"
+        val pressState = rememberM3ExpressivePress(
+            pressedScale = 0.96f,
+            restingCorner = cornerRadius,
+            pressedCorner = (cornerRadius - 6.dp).coerceAtLeast(14.dp)
         )
         Surface(
             onClick = {
                 SoundAndHaptics.performMechanicalClick(context)
                 onClick()
             },
-            interactionSource = interactionSource,
+            interactionSource = pressState.interactionSource,
             modifier = modifier.graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                scaleX = pressState.scale
+                scaleY = pressState.scale
             },
-            shape = shape,
+            shape = RoundedCornerShape(pressState.cornerRadius),
             color = animatedContainerColor,
             border = border
         ) {
@@ -390,7 +612,7 @@ fun M3TonalCard(
     } else {
         Surface(
             modifier = modifier,
-            shape = shape,
+            shape = RoundedCornerShape(cornerRadius),
             color = animatedContainerColor,
             border = border
         ) {
@@ -479,29 +701,20 @@ fun M3PrimaryPillButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val context = LocalContext.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.96f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "primaryBtnScale"
-    )
-    val animatedCorner by animateDpAsState(
-        targetValue = cornerRadius,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "primaryBtnCorner"
+    val pressState = rememberM3ExpressivePress(
+        enabled = enabled,
+        pressedScale = 0.91f,
+        restingCorner = cornerRadius,
+        pressedCorner = 16.dp
     )
     val animatedContainer by animateColorAsState(
         targetValue = containerColor,
-        animationSpec = tween(200),
+        animationSpec = tween(180),
         label = "primaryBtnBg"
     )
     val animatedContent by animateColorAsState(
         targetValue = contentColor,
-        animationSpec = tween(200),
+        animationSpec = tween(180),
         label = "primaryBtnFg"
     )
 
@@ -510,9 +723,9 @@ fun M3PrimaryPillButton(
             SoundAndHaptics.performMechanicalClick(context)
             onClick()
         },
-        interactionSource = interactionSource,
+        interactionSource = pressState.interactionSource,
         enabled = enabled,
-        shape = RoundedCornerShape(animatedCorner),
+        shape = RoundedCornerShape(pressState.cornerRadius),
         colors = ButtonDefaults.buttonColors(
             containerColor = animatedContainer,
             contentColor = animatedContent,
@@ -523,8 +736,8 @@ fun M3PrimaryPillButton(
         modifier = modifier
             .defaultMinSize(minHeight = 52.dp)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                scaleX = pressState.scale
+                scaleY = pressState.scale
             },
         content = content
     )
@@ -541,24 +754,20 @@ fun M3TonalPillButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val context = LocalContext.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.96f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "tonalBtnScale"
+    val pressState = rememberM3ExpressivePress(
+        enabled = enabled,
+        pressedScale = 0.91f,
+        restingCorner = 50.dp,
+        pressedCorner = 16.dp
     )
     val animatedContainer by animateColorAsState(
         targetValue = containerColor,
-        animationSpec = tween(200),
+        animationSpec = tween(180),
         label = "tonalBtnBg"
     )
     val animatedContent by animateColorAsState(
         targetValue = contentColor,
-        animationSpec = tween(200),
+        animationSpec = tween(180),
         label = "tonalBtnFg"
     )
 
@@ -567,9 +776,9 @@ fun M3TonalPillButton(
             SoundAndHaptics.performMechanicalClick(context)
             onClick()
         },
-        interactionSource = interactionSource,
+        interactionSource = pressState.interactionSource,
         enabled = enabled,
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(pressState.cornerRadius),
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = animatedContainer,
             contentColor = animatedContent
@@ -578,8 +787,8 @@ fun M3TonalPillButton(
         modifier = modifier
             .defaultMinSize(minHeight = 52.dp)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                scaleX = pressState.scale
+                scaleY = pressState.scale
             },
         content = content
     )
@@ -596,17 +805,29 @@ fun M3OutlinedPillButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val context = LocalContext.current
+    val pressState = rememberM3ExpressivePress(
+        enabled = enabled,
+        pressedScale = 0.91f,
+        restingCorner = 50.dp,
+        pressedCorner = 16.dp
+    )
     OutlinedButton(
         onClick = {
             SoundAndHaptics.performMechanicalClick(context)
             onClick()
         },
+        interactionSource = pressState.interactionSource,
         enabled = enabled,
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(pressState.cornerRadius),
         border = BorderStroke(1.dp, borderColor),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = contentColor),
         contentPadding = contentPadding,
-        modifier = modifier.defaultMinSize(minHeight = 48.dp),
+        modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .graphicsLayer {
+                scaleX = pressState.scale
+                scaleY = pressState.scale
+            },
         content = content
     )
 }
@@ -795,20 +1016,19 @@ fun MaterialCollapsibleNumericKeypad(
     modifier: Modifier = Modifier,
     onDoneClick: (() -> Unit)? = null
 ) {
-    val context = LocalContext.current
     val lang = LocalAppLanguage.current
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Surface(
-            onClick = {
-                SoundAndHaptics.performMechanicalClick(context)
-                onToggleExpanded()
-            },
-            shape = RoundedCornerShape(50),
-            color = if (isExpanded) M3PrimaryContainer else M3Surface,
+        M3ExpressiveSurfaceButton(
+            onClick = onToggleExpanded,
+            restingCorner = 50.dp,
+            pressedCorner = 16.dp,
+            pressedScale = 0.94f,
+            containerColor = if (isExpanded) M3PrimaryContainer else M3Surface,
+            pressedContainerColor = M3PrimaryContainer,
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 50.dp)
@@ -854,12 +1074,12 @@ fun MaterialCollapsibleNumericKeypad(
 
         AnimatedVisibility(
             visible = isExpanded,
-            enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) +
+            enter = expandVertically(spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow)) +
                 fadeIn(tween(180)) +
-                scaleIn(initialScale = 0.96f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)),
+                scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow)),
             exit = shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) +
                 fadeOut(tween(150)) +
-                scaleOut(targetScale = 0.96f)
+                scaleOut(targetScale = 0.95f)
         ) {
             Surface(
                 shape = RoundedCornerShape(28.dp),
@@ -901,13 +1121,13 @@ fun MaterialCollapsibleNumericKeypad(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         val clearLabel = if (lang == AppLanguage.ENGLISH) "Clear" else "মুছুন"
-                        Surface(
-                            onClick = {
-                                SoundAndHaptics.performMechanicalClick(context)
-                                onClearClick()
-                            },
-                            shape = RoundedCornerShape(50),
-                            color = M3SurfaceContainerHigh,
+                        M3ExpressiveSurfaceButton(
+                            onClick = onClearClick,
+                            restingCorner = 50.dp,
+                            pressedCorner = 16.dp,
+                            pressedScale = 0.88f,
+                            containerColor = M3SurfaceContainerHigh,
+                            pressedContainerColor = M3PrimaryContainer,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(54.dp)
@@ -933,13 +1153,13 @@ fun MaterialCollapsibleNumericKeypad(
                                 .testTag("keypad_digit_0")
                         )
 
-                        Surface(
-                            onClick = {
-                                SoundAndHaptics.performMechanicalClick(context)
-                                onBackspaceClick()
-                            },
-                            shape = RoundedCornerShape(50),
-                            color = M3PrimaryContainer,
+                        M3ExpressiveSurfaceButton(
+                            onClick = onBackspaceClick,
+                            restingCorner = 50.dp,
+                            pressedCorner = 16.dp,
+                            pressedScale = 0.88f,
+                            containerColor = M3PrimaryContainer,
+                            pressedContainerColor = M3Primary.copy(alpha = 0.25f),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(54.dp)
@@ -985,37 +1205,14 @@ private fun M3KeypadDigitKey(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.93f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "digitKeyScale"
-    )
-    val bgColor by animateColorAsState(
-        targetValue = if (isPressed) M3PrimaryContainer else M3SurfaceContainerLow,
-        animationSpec = tween(120),
-        label = "digitKeyBg"
-    )
-
-    Surface(
-        onClick = {
-            SoundAndHaptics.performMechanicalClick(context)
-            onClick()
-        },
-        interactionSource = interactionSource,
-        shape = RoundedCornerShape(50),
-        color = bgColor,
-        modifier = modifier
-            .height(54.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
+    M3ExpressiveSurfaceButton(
+        onClick = onClick,
+        restingCorner = 50.dp,
+        pressedCorner = 16.dp,
+        pressedScale = 0.88f,
+        containerColor = M3SurfaceContainerLow,
+        pressedContainerColor = M3PrimaryContainer,
+        modifier = modifier.height(54.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(

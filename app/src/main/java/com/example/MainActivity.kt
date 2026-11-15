@@ -90,6 +90,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.components.GoogleClockBrandIcon
+import com.example.ui.components.M3ExpressiveSurfaceButton
+import com.example.ui.components.rememberM3ExpressivePress
 import com.example.ui.screens.AddEditAlarmSheet
 import com.example.ui.screens.AlarmModuleScreen
 import com.example.ui.screens.AlarmRingingOverlay
@@ -572,19 +574,19 @@ private fun MaterialTopHeader(
                     )
                 }
 
-                // 2 Clean Borderless Google Material 3 Tonal Icon Buttons on the right
+                // 2 Clean Borderless Google Material 3 Expressive Tonal Icon Buttons on the right
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // 1. 3-Widgets Manager Tonal Circle Button
-                    Surface(
-                        onClick = {
-                            SoundAndHaptics.performMechanicalClick(context)
-                            onOpenWidgetCenterClick()
-                        },
-                        shape = CircleShape,
-                        color = M3SurfaceContainerLow,
+                    M3ExpressiveSurfaceButton(
+                        onClick = onOpenWidgetCenterClick,
+                        restingCorner = 21.dp,
+                        pressedCorner = 12.dp,
+                        pressedScale = 0.86f,
+                        containerColor = M3SurfaceContainerLow,
+                        pressedContainerColor = M3PrimaryContainer,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .size(42.dp)
@@ -601,13 +603,13 @@ private fun MaterialTopHeader(
                     }
 
                     // 2. Settings & Security Tonal Circle Button
-                    Surface(
-                        onClick = {
-                            SoundAndHaptics.performMechanicalClick(context)
-                            onOpenSecuritySettingsClick()
-                        },
-                        shape = CircleShape,
-                        color = M3SurfaceContainerLow,
+                    M3ExpressiveSurfaceButton(
+                        onClick = onOpenSecuritySettingsClick,
+                        restingCorner = 21.dp,
+                        pressedCorner = 12.dp,
+                        pressedScale = 0.86f,
+                        containerColor = M3SurfaceContainerLow,
+                        pressedContainerColor = M3PrimaryContainer,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .size(42.dp)
@@ -651,88 +653,102 @@ private fun MaterialBottomNavBar(
             tonalElevation = 0.dp,
             modifier = Modifier.testTag("bottom_navigation_bar")
         ) {
-        val items = listOf(
-            Triple(
-                ClockTab.ALARM,
-                if (isEn) "Alarm" else "অ্যালার্ম",
-                false
-            ),
-            Triple(
-                ClockTab.TIMER,
-                if (isEn) "Timer" else "টাইমার",
-                isTimerRunning
-            ),
-            Triple(
-                ClockTab.STOPWATCH,
-                if (isEn) "Stopwatch" else "স্টপওয়াচ",
-                isStopwatchRunning
-            )
-        )
-
-        items.forEach { (tab, title, isRunning) ->
-            val selected = selectedTab == tab
-            val iconScale by animateFloatAsState(
-                targetValue = if (selected) 1.12f else 1.0f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMediumLow
+            val items = listOf(
+                Triple(
+                    ClockTab.ALARM,
+                    if (isEn) "Alarm" else "অ্যালার্ম",
+                    false
                 ),
-                label = "navIconScale"
+                Triple(
+                    ClockTab.TIMER,
+                    if (isEn) "Timer" else "টাইমার",
+                    isTimerRunning
+                ),
+                Triple(
+                    ClockTab.STOPWATCH,
+                    if (isEn) "Stopwatch" else "স্টপওয়াচ",
+                    isStopwatchRunning
+                )
             )
-            val selectedIcon = when (tab) {
-                ClockTab.ALARM -> Icons.Rounded.Alarm
-                ClockTab.TIMER -> Icons.Rounded.HourglassBottom
-                ClockTab.STOPWATCH -> Icons.Rounded.AvTimer
-            }
-            val unselectedIcon = when (tab) {
-                ClockTab.ALARM -> Icons.Outlined.Alarm
-                ClockTab.TIMER -> Icons.Outlined.HourglassEmpty
-                ClockTab.STOPWATCH -> Icons.Outlined.AvTimer
-            }
 
-            NavigationBarItem(
-                selected = selected,
-                onClick = {
-                    SoundAndHaptics.performMechanicalClick(context)
-                    onTabSelected(tab)
-                },
-                icon = {
-                    BadgedBox(
-                        badge = {
-                            if (isRunning) {
-                                Badge(containerColor = M3Tertiary)
+            items.forEach { (tab, title, isRunning) ->
+                val selected = selectedTab == tab
+                val pressState = rememberM3ExpressivePress(
+                    pressedScale = 0.88f,
+                    restingCorner = 50.dp,
+                    pressedCorner = 16.dp
+                )
+                val iconScale by animateFloatAsState(
+                    targetValue = when {
+                        pressState.isPressedOrDipping -> 0.86f
+                        selected -> 1.15f
+                        else -> 1.0f
+                    },
+                    animationSpec = spring(
+                        dampingRatio = 0.44f,
+                        stiffness = 500f
+                    ),
+                    label = "navIconScale"
+                )
+                val selectedIcon = when (tab) {
+                    ClockTab.ALARM -> Icons.Rounded.Alarm
+                    ClockTab.TIMER -> Icons.Rounded.HourglassBottom
+                    ClockTab.STOPWATCH -> Icons.Rounded.AvTimer
+                }
+                val unselectedIcon = when (tab) {
+                    ClockTab.ALARM -> Icons.Outlined.Alarm
+                    ClockTab.TIMER -> Icons.Outlined.HourglassEmpty
+                    ClockTab.STOPWATCH -> Icons.Outlined.AvTimer
+                }
+
+                NavigationBarItem(
+                    selected = selected,
+                    onClick = {
+                        SoundAndHaptics.performMechanicalClick(context)
+                        onTabSelected(tab)
+                    },
+                    interactionSource = pressState.interactionSource,
+                    icon = {
+                        BadgedBox(
+                            badge = {
+                                if (isRunning) {
+                                    Badge(containerColor = M3Tertiary)
+                                }
                             }
+                        ) {
+                            Icon(
+                                imageVector = if (selected) selectedIcon else unselectedIcon,
+                                contentDescription = title,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                }
+                            )
                         }
-                    ) {
-                        Icon(
-                            imageVector = if (selected) selectedIcon else unselectedIcon,
-                            contentDescription = title,
+                    },
+                    label = {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                            ),
+                            maxLines = 1,
                             modifier = Modifier.graphicsLayer {
-                                scaleX = iconScale
-                                scaleY = iconScale
+                                scaleX = pressState.scale
+                                scaleY = pressState.scale
                             }
                         )
-                    }
-                },
-                label = {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                        ),
-                        maxLines = 1
-                    )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = M3OnPrimaryContainer,
-                    selectedTextColor = M3OnSurface,
-                    indicatorColor = M3PrimaryContainer,
-                    unselectedIconColor = M3OnSurfaceVariant,
-                    unselectedTextColor = M3OnSurfaceVariant
-                ),
-                modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}")
-            )
-        }
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = M3OnPrimaryContainer,
+                        selectedTextColor = M3OnSurface,
+                        indicatorColor = M3PrimaryContainer,
+                        unselectedIconColor = M3OnSurfaceVariant,
+                        unselectedTextColor = M3OnSurfaceVariant
+                    ),
+                    modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}")
+                )
+            }
         }
     }
 }

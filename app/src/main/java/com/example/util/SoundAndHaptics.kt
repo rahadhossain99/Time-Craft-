@@ -579,27 +579,176 @@ object SoundAndHaptics {
         }
     }
 
-    fun performMechanicalClick(context: Context) {
+    fun performLightTouchDownHaptic(context: Context) {
+        try {
+            val vibrator = getVibrator(context)
+            if (vibrator?.hasVibrator() != true) return
+            when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                    val supported = vibrator.areAllPrimitivesSupported(
+                        VibrationEffect.Composition.PRIMITIVE_TICK
+                    )
+                    if (supported) {
+                        val comp = VibrationEffect.startComposition()
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.55f)
+                            .compose()
+                        vibrator.vibrate(comp)
+                    } else {
+                        vibrator.vibrate(
+                            VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
+                        )
+                    }
+                }
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> {
+                    vibrator.vibrate(
+                        VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
+                    )
+                }
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O -> {
+                    val amp = if (vibrator.hasAmplitudeControl()) 105 else VibrationEffect.DEFAULT_AMPLITUDE
+                    vibrator.vibrate(VibrationEffect.createOneShot(7L, amp))
+                }
+                else -> {
+                    @Suppress("DEPRECATION")
+                    vibrator.vibrate(7L)
+                }
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun performSwitchToggleHaptic(context: Context, isChecked: Boolean) {
         try {
             val vibrator = getVibrator(context)
             if (vibrator?.hasVibrator() == true) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(16L, VibrationEffect.DEFAULT_AMPLITUDE))
-                } else {
-                    @Suppress("DEPRECATION")
-                    vibrator.vibrate(16L)
+                when {
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                        val prim1 = if (isChecked) {
+                            VibrationEffect.Composition.PRIMITIVE_QUICK_RISE
+                        } else {
+                            VibrationEffect.Composition.PRIMITIVE_QUICK_FALL
+                        }
+                        val prim2 = if (isChecked) {
+                            VibrationEffect.Composition.PRIMITIVE_CLICK
+                        } else {
+                            VibrationEffect.Composition.PRIMITIVE_TICK
+                        }
+                        if (vibrator.areAllPrimitivesSupported(prim1, prim2)) {
+                            val effect = VibrationEffect.startComposition()
+                                .addPrimitive(prim1, 0.72f)
+                                .addPrimitive(prim2, if (isChecked) 1.0f else 0.75f, 18)
+                                .compose()
+                            vibrator.vibrate(effect)
+                        } else {
+                            vibrator.vibrate(
+                                VibrationEffect.createPredefined(
+                                    if (isChecked) VibrationEffect.EFFECT_HEAVY_CLICK else VibrationEffect.EFFECT_CLICK
+                                )
+                            )
+                        }
+                    }
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> {
+                        vibrator.vibrate(
+                            VibrationEffect.createPredefined(
+                                if (isChecked) VibrationEffect.EFFECT_HEAVY_CLICK else VibrationEffect.EFFECT_CLICK
+                            )
+                        )
+                    }
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O -> {
+                        if (vibrator.hasAmplitudeControl()) {
+                            val timings = if (isChecked) longArrayOf(0L, 10L, 18L, 14L) else longArrayOf(0L, 12L, 16L, 7L)
+                            val amps = if (isChecked) intArrayOf(0, 150, 0, 255) else intArrayOf(0, 220, 0, 110)
+                            vibrator.vibrate(VibrationEffect.createWaveform(timings, amps, -1))
+                        } else {
+                            vibrator.vibrate(VibrationEffect.createOneShot(20L, VibrationEffect.DEFAULT_AMPLITUDE))
+                        }
+                    }
+                    else -> {
+                        @Suppress("DEPRECATION")
+                        vibrator.vibrate(20L)
+                    }
                 }
             }
         } catch (_: Throwable) {
         }
 
+        triggerClickSoundOnly(context)
+    }
+
+    fun performMechanicalClick(context: Context) {
+        try {
+            val vibrator = getVibrator(context)
+            if (vibrator?.hasVibrator() == true) {
+                when {
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                        val hasClickAndTick = vibrator.areAllPrimitivesSupported(
+                            VibrationEffect.Composition.PRIMITIVE_CLICK,
+                            VibrationEffect.Composition.PRIMITIVE_TICK
+                        )
+                        val hasClickOnly = vibrator.areAllPrimitivesSupported(
+                            VibrationEffect.Composition.PRIMITIVE_CLICK
+                        )
+                        when {
+                            hasClickAndTick -> {
+                                val effect = VibrationEffect.startComposition()
+                                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f)
+                                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.52f, 16)
+                                    .compose()
+                                vibrator.vibrate(effect)
+                            }
+                            hasClickOnly -> {
+                                val effect = VibrationEffect.startComposition()
+                                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1.0f)
+                                    .compose()
+                                vibrator.vibrate(effect)
+                            }
+                            else -> {
+                                vibrator.vibrate(
+                                    VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
+                                )
+                            }
+                        }
+                    }
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> {
+                        vibrator.vibrate(
+                            VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
+                        )
+                    }
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O -> {
+                        if (vibrator.hasAmplitudeControl()) {
+                            vibrator.vibrate(
+                                VibrationEffect.createWaveform(
+                                    longArrayOf(0L, 12L, 14L, 6L),
+                                    intArrayOf(0, 240, 0, 125),
+                                    -1
+                                )
+                            )
+                        } else {
+                            vibrator.vibrate(
+                                VibrationEffect.createOneShot(18L, VibrationEffect.DEFAULT_AMPLITUDE)
+                            )
+                        }
+                    }
+                    else -> {
+                        @Suppress("DEPRECATION")
+                        vibrator.vibrate(18L)
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+        }
+
+        triggerClickSoundOnly(context)
+    }
+
+    private fun triggerClickSoundOnly(context: Context) {
         if (!isButtonClickSoundEnabled(context)) return
 
         try {
             ensureClickSoundInitialized(context)
             val pool = clickSoundPool
             if (pool != null && clickSoundLoaded && clickSoundId != 0) {
-                pool.play(clickSoundId, 0.85f, 0.85f, 1, 0, 1.0f)
+                pool.play(clickSoundId, 0.92f, 0.92f, 1, 0, 1.0f)
             } else {
                 playInstantClickPcmFallback()
             }
@@ -615,7 +764,7 @@ object SoundAndHaptics {
             try {
                 val clickWav = getOrCreateMechanicalClickWav(context)
                 val pool = SoundPool.Builder()
-                    .setMaxStreams(4)
+                    .setMaxStreams(6)
                     .setAudioAttributes(
                         AudioAttributes.Builder()
                             .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -629,7 +778,7 @@ object SoundAndHaptics {
                     }
                 }
                 if (clickWav != null && clickWav.exists()) {
-                    clickSoundId = pool.load(clickWav.absolutePath, 1)
+                    clockClickLoad(pool, clickWav)
                 }
                 clickSoundPool = pool
             } catch (_: Throwable) {
@@ -637,24 +786,33 @@ object SoundAndHaptics {
         }
     }
 
+    private fun clockClickLoad(pool: SoundPool, clickWav: File) {
+        clickSoundId = pool.load(clickWav.absolutePath, 1)
+    }
+
     private fun buildMechanicalClickPcm(): ByteArray {
         cachedClickPcmBytes?.let { return it }
         val sampleRate = 44100
-        val totalSamples = (sampleRate * 0.026).toInt()
+        val totalSamples = (sampleRate * 0.024).toInt()
         val buffer = ByteBuffer.allocate(totalSamples * 2).order(ByteOrder.LITTLE_ENDIAN)
         for (i in 0 until totalSamples) {
             val t = i.toDouble() / sampleRate
             val progress = i.toDouble() / totalSamples
-            val sampleVal = if (progress < 0.28) {
-                val p1 = progress / 0.28
-                val env1 = exp(-10.0 * p1)
-                val wave1 = 0.65 * sin(2.0 * PI * 1650.0 * t) + 0.35 * sin(2.0 * PI * 3100.0 * t)
-                (wave1 * env1 * 24000.0).toInt()
+            val edgeOut = if (progress > 0.85) (1.0 - progress) / 0.15 else 1.0
+            val sampleVal = if (progress < 0.25) {
+                val p1 = progress / 0.25
+                val attack = if (p1 < 0.12) p1 / 0.12 else 1.0
+                val env1 = exp(-7.5 * p1) * attack
+                val wave1 = 0.58 * sin(2.0 * PI * 1920.0 * t) +
+                    0.26 * sin(2.0 * PI * 3350.0 * t) +
+                    0.16 * sin(2.0 * PI * 920.0 * t)
+                (wave1 * env1 * edgeOut * 28500.0).toInt()
             } else {
-                val p2 = (progress - 0.28) / 0.72
-                val env2 = exp(-7.5 * p2)
-                val wave2 = 0.75 * sin(2.0 * PI * 680.0 * t) + 0.25 * sin(2.0 * PI * 1020.0 * t)
-                (wave2 * env2 * 21000.0).toInt()
+                val p2 = (progress - 0.25) / 0.75
+                val env2 = exp(-6.8 * p2)
+                val wave2 = 0.68 * sin(2.0 * PI * 740.0 * t) +
+                    0.32 * sin(2.0 * PI * 1160.0 * t)
+                (wave2 * env2 * edgeOut * 24500.0).toInt()
             }
             buffer.putShort(
                 sampleVal.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
@@ -669,7 +827,7 @@ object SoundAndHaptics {
         return try {
             val cacheDir = File(context.cacheDir, WAV_CACHE_DIR_NAME)
             if (!cacheDir.exists()) cacheDir.mkdirs()
-            val file = File(cacheDir, "mechanical_click_v1.wav")
+            val file = File(cacheDir, "mechanical_click_v2.wav")
             if (file.exists() && file.length() > 200L) return file
             val pcm = buildMechanicalClickPcm()
             writeWavFile(file, pcm, 44100)
@@ -701,8 +859,9 @@ object SoundAndHaptics {
                     .setTransferMode(AudioTrack.MODE_STATIC)
                     .build()
                 track.write(pcm, 0, pcm.size)
+                track.setVolume(0.92f)
                 track.play()
-                Thread.sleep(40L)
+                Thread.sleep(36L)
                 track.release()
             } catch (_: Throwable) {
             }
