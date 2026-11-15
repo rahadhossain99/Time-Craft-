@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="160dp"
+    android:viewportWidth="320"
+    android:viewportHeight="160">
+
+    <!-- Google Pixel Material 3 Tonal Card (#F3F6FC) with 28dp rounded corners -->
+    <path
+        android:fillColor="#F3F6FC"
+        android:strokeColor="#DCE4F2"
+        android:strokeWidth="1.5"
+        android:pathData="M28,4 L292,4 A24,24 0 0,1 316,28 L316,132 A24,24 0 0,1 292,156 L28,156 A24,24 0 0,1 4,132 L4,28 A24,24 0 0,1 28,4 Z" />
+
+    <!-- Top Tonal Chip (#D3E3FD) -->
+    <path
+        android:fillColor="#D3E3FD"
+        android:pathData="M26,14 L122,14 A10,10 0 0,1 132,24 L132,24 A10,10 0 0,1 122,34 L26,34 A10,10 0 0,1 16,24 L16,24 A10,10 0 0,1 26,14 Z" />
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M28,21 L118,21 L118,27 L28,27 Z" />
+
+    <!-- Lap Counter Pill (#E4EAF4) -->
+    <path
+        android:fillColor="#E4EAF4"
+        android:pathData="M226,14 L294,14 A10,10 0 0,1 304,24 L304,24 A10,10 0 0,1 294,34 L226,34 A10,10 0 0,1 216,24 L216,24 A10,10 0 0,1 226,14 Z" />
+    <path
+        android:fillColor="#444746"
+        android:pathData="M234,21 L286,21 L286,27 L234,27 Z" />
+
+    <!-- Floating Pure White Stopwatch Readout Card (#FFFFFF) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,40 L290,40 A16,16 0 0,1 306,56 L306,90 A16,16 0 0,1 290,106 L30,106 A16,16 0 0,1 14,90 L14,56 A16,16 0 0,1 30,40 Z" />
+
+    <path
+        android:fillColor="#1F1F1F"
+        android:pathData="M94,62 L226,62 L226,84 L94,84 Z" />
+
+    <!-- Bottom Pill Controls: Start (#0B57D0) | Lap (#D3E3FD) | Reset (#E4EAF4) -->
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M30,113 L118,113 A15,15 0 0,1 133,128 L133,128 A15,15 0 0,1 118,143 L30,143 A15,15 0 0,1 15,128 L15,128 A15,15 0 0,1 30,113 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M44,125 L104,125 L104,131 L44,131 Z" />
+
+    <path
+        android:fillColor="#D3E3FD"
+        android:pathData="M155,113 L203,113 A15,15 0 0,1 218,128 L218,128 A15,15 0 0,1 203,143 L155,143 A15,15 0 0,1 140,128 L140,128 A15,15 0 0,1 155,113 Z" />
+    <path
+        android:fillColor="#041E49"
+        android:pathData="M160,125 L198,125 L198,131 L160,131 Z" />
+
+    <path
+        android:fillColor="#E4EAF4"
+        android:pathData="M240,113 L290,113 A15,15 0 0,1 305,128 L305,128 A15,15 0 0,1 290,143 L240,143 A15,15 0 0,1 225,128 L225,128 A15,15 0 0,1 240,113 Z" />
+    <path
+        android:fillColor="#444746"
+        android:pathData="M246,125 L284,125 L284,131 L246,131 Z" />
+</vector>

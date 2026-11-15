@@ -1,0 +1,103 @@
+name: Build Ultra-Small Release APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    env:
+      JAVA_TOOL_OPTIONS: "-Djava.awt.headless=true"
+      GRADLE_OPTS: "-Djava.awt.headless=true -Dorg.gradle.daemon=false"
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Grant execute permission for gradlew
+        run: |
+          if [ ! -f "gradlew" ]; then
+            gradle wrapper
+          fi
+          chmod +x gradlew
+
+      - name: Prepare Signing Keystores
+        run: |
+          if [ -f "debug.keystore.base64" ] && [ ! -f "debug.keystore" ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          elif [ ! -f "debug.keystore" ]; then
+            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -sigalg SHA256withRSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          rm -f "${{ runner.temp }}/release-upload-key.jks"
+          keytool -genkeypair -v \
+            -keystore "${{ runner.temp }}/release-upload-key.jks" \
+            -storepass android \
+            -alias upload \
+            -keypass android \
+            -keyalg RSA \
+            -sigalg SHA256withRSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Release APK,OU=Mobile,O=AppRelease,L=Dhaka,ST=Dhaka,C=BD"
+
+      - name: Build Signed Release APK
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/release-upload-key.jks
+          STORE_PASSWORD: android
+          KEY_PASSWORD: android
+        run: ./gradlew assembleRelease --no-daemon --no-configuration-cache --stacktrace -Djava.awt.headless=true
+
+      - name: Align, Sign (v1/v2/v3) & Verify APK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS="$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)"
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          ALIGNED_APK="${{ runner.temp }}/app-release-aligned.apk"
+          SIGNED_APK="${{ runner.temp }}/app-release-signed.apk"
+
+          "$BUILD_TOOLS/zipalign" -P 16 -f -v 4 "$APK_PATH" "$ALIGNED_APK" >/dev/null
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "${{ runner.temp }}/release-upload-key.jks" \
+            --ks-pass pass:android \
+            --ks-key-alias upload \
+            --key-pass pass:android \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$SIGNED_APK" \
+            "$ALIGNED_APK"
+          mv "$SIGNED_APK" "$APK_PATH"
+          rm -f "$ALIGNED_APK"
+
+          "$BUILD_TOOLS/zipalign" -c -P 16 4 "$APK_PATH"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK_PATH"
+          "$BUILD_TOOLS/aapt2" dump badging "$APK_PATH" | head -n 10
+          ls -lh app/build/outputs/apk/release/
+
+      - name: Create GitHub Release & Attach APK
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Release v1.0.${{ github.run_number }}
+          files: app/build/outputs/apk/release/app-release.apk
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+

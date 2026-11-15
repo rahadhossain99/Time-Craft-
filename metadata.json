@@ -1,0 +1,8 @@
+{
+  "name": "Time Craft",
+  "description": "A minimalist Bengali timekeeping app featuring Bauhaus-inspired geometric design, mechanical tactile feedback, and precision tabular-numeral displays.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

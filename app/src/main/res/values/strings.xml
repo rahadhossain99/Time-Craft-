@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Time Craft</string>
+    <string name="widget_description">Time Craft — Material 3 Alarm Control Widget</string>
+    <string name="widget_alarm_title">1. Alarm Widget (Time Craft)</string>
+    <string name="widget_alarm_desc">View live countdown and toggle alarms right from your home screen</string>
+    <string name="widget_timer_title">2. Focus Timer Widget (Time Craft)</string>
+    <string name="widget_timer_desc">Add +1/+5 min and control your live countdown timer from home screen</string>
+    <string name="widget_stopwatch_title">3. Stopwatch Widget (Time Craft)</string>
+    <string name="widget_stopwatch_desc">Run precision stopwatch and record laps from your home screen</string>
+    <string name="header_tag">MATERIAL 3 • CLOCK</string>
+    <string name="header_title">Time Craft</string>
+    <string name="tab_alarm">Alarm</string>
+    <string name="tab_timer">Timer</string>
+    <string name="tab_stopwatch">Stopwatch</string>
+</resources>

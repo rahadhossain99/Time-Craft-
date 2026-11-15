@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="160dp"
+    android:viewportWidth="320"
+    android:viewportHeight="160">
+
+    <!-- Google Pixel Material 3 Tonal Card (#F3F6FC) with 28dp rounded corners -->
+    <path
+        android:fillColor="#F3F6FC"
+        android:strokeColor="#DCE4F2"
+        android:strokeWidth="1.5"
+        android:pathData="M28,4 L292,4 A24,24 0 0,1 316,28 L316,132 A24,24 0 0,1 292,156 L28,156 A24,24 0 0,1 4,132 L4,28 A24,24 0 0,1 28,4 Z" />
+
+    <!-- Top Tonal Chip (#D3E3FD) -->
+    <path
+        android:fillColor="#D3E3FD"
+        android:pathData="M26,14 L120,14 A10,10 0 0,1 130,24 L130,24 A10,10 0 0,1 120,34 L26,34 A10,10 0 0,1 16,24 L16,24 A10,10 0 0,1 26,14 Z" />
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M28,21 L114,21 L114,27 L28,27 Z" />
+
+    <!-- Status Pill (#E4EAF4) -->
+    <path
+        android:fillColor="#E4EAF4"
+        android:pathData="M236,14 L294,14 A10,10 0 0,1 304,24 L304,24 A10,10 0 0,1 294,34 L236,34 A10,10 0 0,1 226,24 L226,24 A10,10 0 0,1 236,14 Z" />
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M242,21 L288,21 L288,27 L242,27 Z" />
+
+    <!-- Floating Pure White Timer Readout Card (#FFFFFF) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,40 L290,40 A16,16 0 0,1 306,56 L306,90 A16,16 0 0,1 290,106 L30,106 A16,16 0 0,1 14,90 L14,56 A16,16 0 0,1 30,40 Z" />
+
+    <path
+        android:fillColor="#1F1F1F"
+        android:pathData="M82,62 L238,62 L238,84 L82,84 Z" />
+
+    <!-- Bottom Pill Controls: +1m (#D3E3FD) | +5m (#D3E3FD) | Start (#0B57D0) | Reset (#E4EAF4) -->
+    <path
+        android:fillColor="#D3E3FD"
+        android:pathData="M30,113 L62,113 A15,15 0 0,1 77,128 L77,128 A15,15 0 0,1 62,143 L30,143 A15,15 0 0,1 15,128 L15,128 A15,15 0 0,1 30,113 Z" />
+    <path
+        android:fillColor="#041E49"
+        android:pathData="M30,125 L62,125 L62,131 L30,131 Z" />
+
+    <path
+        android:fillColor="#D3E3FD"
+        android:pathData="M98,113 L130,113 A15,15 0 0,1 145,128 L145,128 A15,15 0 0,1 130,143 L98,143 A15,15 0 0,1 83,128 L83,128 A15,15 0 0,1 98,113 Z" />
+    <path
+        android:fillColor="#041E49"
+        android:pathData="M98,125 L130,125 L130,131 L98,131 Z" />
+
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M166,113 L232,113 A15,15 0 0,1 247,128 L247,128 A15,15 0 0,1 232,143 L166,143 A15,15 0 0,1 151,128 L151,128 A15,15 0 0,1 166,113 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M174,125 L224,125 L224,131 L174,131 Z" />
+
+    <path
+        android:fillColor="#E4EAF4"
+        android:pathData="M268,113 L290,113 A15,15 0 0,1 305,128 L305,128 A15,15 0 0,1 290,143 L268,143 A15,15 0 0,1 253,128 L253,128 A15,15 0 0,1 268,113 Z" />
+    <path
+        android:fillColor="#444746"
+        android:pathData="M266,125 L292,125 L292,131 L266,131 Z" />
+</vector>

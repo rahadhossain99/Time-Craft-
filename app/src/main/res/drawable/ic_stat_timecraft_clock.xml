@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Bauhaus Geometric Clock Outer Frame -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M3,5h18v16H3V5zM5,7v12h14V7H5z" />
+    <!-- Top Twin Alarm Bells (Geometric Rectangles) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M5,2h5v2H5V2zM14,2h5v2h-5V2z" />
+    <!-- Crisp Clock Hands -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M11,8h2v5h4v2h-6V8z" />
+</vector>

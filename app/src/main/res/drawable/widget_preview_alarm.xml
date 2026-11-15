@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="168dp"
+    android:viewportWidth="320"
+    android:viewportHeight="168">
+
+    <!-- Google Pixel Material 3 Tonal Card (#F3F6FC) with 28dp rounded corners -->
+    <path
+        android:fillColor="#F3F6FC"
+        android:strokeColor="#DCE4F2"
+        android:strokeWidth="1.5"
+        android:pathData="M28,4 L292,4 A24,24 0 0,1 316,28 L316,140 A24,24 0 0,1 292,164 L28,164 A24,24 0 0,1 4,140 L4,28 A24,24 0 0,1 28,4 Z" />
+
+    <!-- Top Left Google Tonal Pill Tag (#D3E3FD) -->
+    <path
+        android:fillColor="#D3E3FD"
+        android:pathData="M24,14 L112,14 A10,10 0 0,1 122,24 L122,24 A10,10 0 0,1 112,34 L24,34 A10,10 0 0,1 14,24 L14,24 A10,10 0 0,1 24,14 Z" />
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M26,21 L108,21 L108,27 L26,27 Z" />
+
+    <!-- Top Right Index Pill (#E4EAF4) -->
+    <path
+        android:fillColor="#E4EAF4"
+        android:pathData="M254,14 L294,14 A10,10 0 0,1 304,24 L304,24 A10,10 0 0,1 294,34 L254,34 A10,10 0 0,1 244,24 L244,24 A10,10 0 0,1 254,14 Z" />
+    <path
+        android:fillColor="#444746"
+        android:pathData="M258,21 L290,21 L290,27 L258,27 Z" />
+
+    <!-- Pure White Floating Inner Hero Card (#FFFFFF) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,40 L290,40 A16,16 0 0,1 306,56 L306,102 A16,16 0 0,1 290,118 L30,118 A16,16 0 0,1 14,102 L14,56 A16,16 0 0,1 30,40 Z" />
+
+    <!-- Hero Time + AM Pill -->
+    <path
+        android:fillColor="#1F1F1F"
+        android:pathData="M28,48 L128,48 L128,68 L28,68 Z" />
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M134,54 L162,54 L162,68 L134,68 Z" />
+
+    <!-- Dedicated Alarm Label Line -->
+    <path
+        android:fillColor="#444746"
+        android:pathData="M28,74 L212,74 L212,82 L28,82 Z" />
+
+    <!-- Single Clean Soft Blue Countdown Strip (#D3E3FD) -->
+    <path
+        android:fillColor="#D3E3FD"
+        android:pathData="M36,90 L284,90 A10,10 0 0,1 294,100 L294,100 A10,10 0 0,1 284,110 L36,110 A10,10 0 0,1 26,100 L26,100 A10,10 0 0,1 36,90 Z" />
+    <path
+        android:fillColor="#041E49"
+        android:pathData="M40,97 L216,97 L216,103 L40,103 Z" />
+
+    <!-- Bottom Expressive Pill Controls: Prev (#D3E3FD) | Active (#0B57D0) | Next (#D3E3FD) -->
+    <path
+        android:fillColor="#D3E3FD"
+        android:pathData="M30,124 L46,124 A15,15 0 0,1 61,139 L61,139 A15,15 0 0,1 46,154 L30,154 A15,15 0 0,1 15,139 L15,139 A15,15 0 0,1 30,124 Z" />
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M43,133 L31,139 L43,145 Z" />
+
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M84,124 L236,124 A15,15 0 0,1 251,139 L251,139 A15,15 0 0,1 236,154 L84,154 A15,15 0 0,1 69,139 L69,139 A15,15 0 0,1 84,124 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M118,136 L202,136 L202,142 L118,142 Z" />
+
+    <path
+        android:fillColor="#D3E3FD"
+        android:pathData="M274,124 L290,124 A15,15 0 0,1 305,139 L305,139 A15,15 0 0,1 290,154 L274,154 A15,15 0 0,1 259,139 L259,139 A15,15 0 0,1 274,124 Z" />
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M277,133 L289,139 L277,145 Z" />
+</vector>
