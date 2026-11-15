@@ -65,7 +65,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -1286,20 +1285,6 @@ private fun MaterialInteractiveClockDial(
     } else {
         minute * 6f - 90f
     }
-    val animatedDialAngle = remember { Animatable(selectedAngleDeg) }
-    LaunchedEffect(selectedAngleDeg) {
-        val current = animatedDialAngle.value
-        var diff = (selectedAngleDeg - current) % 360f
-        if (diff > 180f) diff -= 360f
-        if (diff < -180f) diff += 360f
-        animatedDialAngle.animateTo(
-            targetValue = current + diff,
-            animationSpec = spring(
-                dampingRatio = 0.74f,
-                stiffness = 860f
-            )
-        )
-    }
 
     val dialRadiusDp = (dialSize / 2) - 4.dp
     val numberOrbitRadiusDp = dialRadiusDp - 30.dp
@@ -1348,7 +1333,7 @@ private fun MaterialInteractiveClockDial(
                 center = Offset(cx, cy)
             )
 
-            val rad = Math.toRadians(animatedDialAngle.value.toDouble())
+            val rad = Math.toRadians(selectedAngleDeg.toDouble())
             val cosA = cos(rad).toFloat()
             val sinA = sin(rad).toFloat()
 
