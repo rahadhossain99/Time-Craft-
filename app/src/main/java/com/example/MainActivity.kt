@@ -68,6 +68,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,6 +90,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.AlarmEntity
 import com.example.ui.components.GoogleClockBrandIcon
 import com.example.ui.components.M3ExpressiveSurfaceButton
 import com.example.ui.components.rememberM3ExpressivePress
@@ -204,6 +206,13 @@ fun TimeCraftApp(
     val isAppLocked by clockViewModel.isAppLocked.collectAsStateWithLifecycle()
     val isAddEditSheetOpen by clockViewModel.isAddEditSheetOpen.collectAsStateWithLifecycle()
     val editingAlarm by clockViewModel.editingAlarm.collectAsStateWithLifecycle()
+    val lastEditingAlarmRef = remember { arrayOf<AlarmEntity?>(null) }
+    val effectiveEditingAlarm = if (isAddEditSheetOpen) {
+        lastEditingAlarmRef[0] = editingAlarm
+        editingAlarm
+    } else {
+        lastEditingAlarmRef[0]
+    }
     val ringingAlarmState by clockViewModel.ringingAlarmState.collectAsStateWithLifecycle()
     val oneTimeSnoozeState by clockViewModel.oneTimeSnoozeState.collectAsStateWithLifecycle()
     val isButtonClickSoundEnabled by clockViewModel.isButtonClickSoundEnabled.collectAsStateWithLifecycle()
@@ -302,81 +311,14 @@ fun TimeCraftApp(
             AnimatedContent(
                 targetState = destination,
                 transitionSpec = {
-                    val isEnteringOverlay = targetState == RootDestination.LOCKED ||
-                        targetState == RootDestination.RINGING
-                    val isExitingOverlay = initialState == RootDestination.LOCKED ||
-                        initialState == RootDestination.RINGING
-                    val isEnteringSubpage = targetState == RootDestination.SECURITY_SETTINGS ||
-                        targetState == RootDestination.WIDGET_CENTER ||
-                        targetState == RootDestination.ADD_EDIT_ALARM
-                    val isReturningToMain = targetState == RootDestination.MAIN_TABS &&
-                        (initialState == RootDestination.SECURITY_SETTINGS ||
-                            initialState == RootDestination.WIDGET_CENTER ||
-                            initialState == RootDestination.ADD_EDIT_ALARM)
-
-                    val transform = when {
-                        isEnteringOverlay -> {
-                            (scaleIn(
-                                initialScale = 1.04f,
-                                animationSpec = tween(240, easing = FastOutSlowInEasing)
-                            ) + fadeIn(tween(200)))
-                                .togetherWith(fadeOut(tween(170)))
-                        }
-                        isExitingOverlay -> {
-                            (scaleIn(
-                                initialScale = 0.96f,
-                                animationSpec = tween(250, easing = FastOutSlowInEasing)
-                            ) + fadeIn(tween(220)))
-                                .togetherWith(
-                                    scaleOut(
-                                        targetScale = 1.03f,
-                                        animationSpec = tween(190, easing = FastOutSlowInEasing)
-                                    ) + fadeOut(tween(170))
-                                )
-                        }
-                        isEnteringSubpage -> {
-                            (slideInHorizontally(
-                                animationSpec = tween(260, easing = FastOutSlowInEasing)
-                            ) { fullWidth -> fullWidth / 6 } +
-                                scaleIn(
-                                    initialScale = 0.96f,
-                                    animationSpec = tween(260, easing = FastOutSlowInEasing)
-                                ) +
-                                fadeIn(tween(220)))
-                                .togetherWith(
-                                    slideOutHorizontally(
-                                        animationSpec = tween(190, easing = FastOutSlowInEasing)
-                                    ) { fullWidth -> -fullWidth / 10 } +
-                                        fadeOut(tween(160))
-                                )
-                        }
-                        isReturningToMain -> {
-                            (slideInHorizontally(
-                                animationSpec = tween(240, easing = FastOutSlowInEasing)
-                            ) { fullWidth -> -fullWidth / 10 } +
-                                scaleIn(
-                                    initialScale = 0.97f,
-                                    animationSpec = tween(240, easing = FastOutSlowInEasing)
-                                ) +
-                                fadeIn(tween(220)))
-                                .togetherWith(
-                                    slideOutHorizontally(
-                                        animationSpec = tween(200, easing = FastOutSlowInEasing)
-                                    ) { fullWidth -> fullWidth / 7 } +
-                                        fadeOut(tween(170))
-                                )
-                        }
-                        else -> {
-                            (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
-                                scaleIn(initialScale = 0.97f, animationSpec = tween(220, easing = FastOutSlowInEasing)))
-                                .togetherWith(
-                                    fadeOut(tween(160)) +
-                                        scaleOut(targetScale = 0.98f, animationSpec = tween(160))
-                                )
-                        }
-                    }
+                    val transform = (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                        scaleIn(initialScale = 0.97f, animationSpec = tween(220, easing = FastOutSlowInEasing)))
+                        .togetherWith(
+                            fadeOut(tween(160)) +
+                                scaleOut(targetScale = 0.98f, animationSpec = tween(160))
+                        )
                     transform.apply {
-                        targetContentZIndex = if (isEnteringOverlay) 2f else 0f
+                        targetContentZIndex = if (targetState == RootDestination.LOCKED || targetState == RootDestination.RINGING) 2f else 0f
                     }
                 },
                 label = "rootDestinationTransition"
@@ -438,7 +380,7 @@ fun TimeCraftApp(
                     }
                     RootDestination.ADD_EDIT_ALARM -> {
                         AddEditAlarmSheet(
-                            existingAlarm = editingAlarm,
+                            existingAlarm = effectiveEditingAlarm,
                             onDismiss = { clockViewModel.closeAddEditAlarmModal() },
                             onSave = { id, h24, min, lbl, days, soundType, customUri, customName, ringMins, customSnoozeOn, customSnoozeMins ->
                                 clockViewModel.saveAlarm(
