@@ -92,6 +92,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.AlarmEntity
 import com.example.ui.components.GoogleClockBrandIcon
+import com.example.ui.components.M3ExpressiveMotion
 import com.example.ui.components.M3ExpressiveSurfaceButton
 import com.example.ui.components.rememberM3ExpressivePress
 import com.example.ui.screens.AddEditAlarmSheet
@@ -113,6 +114,7 @@ import com.example.ui.theme.M3Surface
 import com.example.ui.theme.M3SurfaceContainerLow
 import com.example.ui.theme.M3Tertiary
 import com.example.ui.theme.TimeCraftTheme
+import com.example.ui.theme.activeThemeModeState
 import com.example.ui.theme.isBlackThemeState
 import com.example.util.AppLanguage
 import com.example.util.AppThemeManager
@@ -138,7 +140,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        isBlackThemeState = AppThemeManager.readThemeMode(this) == AppThemeMode.BLACK
+        val initialTheme = AppThemeManager.readThemeMode(this)
+        activeThemeModeState = initialTheme
+        isBlackThemeState = initialTheme == AppThemeMode.BLACK
         requestedTabFromIntent = intent?.getStringExtra("EXTRA_OPEN_TAB")
         externalIntentTriggerId++
         enableEdgeToEdge(
@@ -298,7 +302,15 @@ fun TimeCraftApp(
         else -> RootDestination.MAIN_TABS
     }
 
-    TimeCraftTheme(themeMode = appThemeMode) {
+    TimeCraftTheme(
+        themeMode = appThemeMode,
+        appLanguage = appLanguage
+    ) {
+        val animatedRootBg by animateColorAsState(
+            targetValue = M3Background,
+            animationSpec = M3ExpressiveMotion.ColorEffectsSpring,
+            label = "rootThemeBg"
+        )
         CompositionLocalProvider(
             LocalAppLanguage provides appLanguage,
             LocalAppThemeMode provides appThemeMode
@@ -306,7 +318,7 @@ fun TimeCraftApp(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(M3Background)
+                    .background(animatedRootBg)
             ) {
             AnimatedContent(
                 targetState = destination,
@@ -656,10 +668,10 @@ private fun MaterialBottomNavBar(
     val isEn = lang == AppLanguage.ENGLISH
 
     Column {
-        if (isBlackThemeState) {
+        if (isBlackThemeState || activeThemeModeState == AppThemeMode.MONOCHROME) {
             androidx.compose.material3.HorizontalDivider(
                 thickness = 0.8.dp,
-                color = M3OutlineVariant.copy(alpha = 0.55f)
+                color = M3OutlineVariant.copy(alpha = if (activeThemeModeState == AppThemeMode.MONOCHROME) 0.85f else 0.55f)
             )
         }
         NavigationBar(
@@ -689,19 +701,16 @@ private fun MaterialBottomNavBar(
                 val selected = selectedTab == tab
                 val pressState = rememberM3ExpressivePress(
                     pressedScale = 0.88f,
-                    restingCorner = 50.dp,
-                    pressedCorner = 16.dp
+                    restingCorner = 24.dp,
+                    pressedCorner = 12.dp
                 )
                 val iconScale by animateFloatAsState(
                     targetValue = when {
-                        pressState.isPressedOrDipping -> 0.86f
-                        selected -> 1.15f
+                        pressState.isPressedOrDipping -> 0.84f
+                        selected -> 1.14f
                         else -> 1.0f
                     },
-                    animationSpec = spring(
-                        dampingRatio = 0.44f,
-                        stiffness = 500f
-                    ),
+                    animationSpec = M3ExpressiveMotion.BouncyReboundSpring,
                     label = "navIconScale"
                 )
                 val selectedIcon = when (tab) {

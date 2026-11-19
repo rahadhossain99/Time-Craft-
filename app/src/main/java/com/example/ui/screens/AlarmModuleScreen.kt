@@ -66,6 +66,7 @@ import com.example.ui.components.GoogleClockBrandIcon
 import com.example.ui.components.GoogleMaterialSwitch
 import com.example.ui.components.M3ElevatedSurfaceCard
 import com.example.ui.components.M3ExpressiveIconButton
+import com.example.ui.components.M3ExpressiveMotion
 import com.example.ui.components.M3PillBadge
 import com.example.ui.components.M3TonalCard
 import com.example.ui.components.rememberM3ExpressivePress
@@ -276,8 +277,8 @@ fun AlarmModuleScreen(
 
                             val previewPress = rememberM3ExpressivePress(
                                 pressedScale = 0.90f,
-                                restingCorner = 50.dp,
-                                pressedCorner = 14.dp
+                                restingCorner = 22.dp,
+                                pressedCorner = 11.dp
                             )
                             FilledTonalButton(
                                 onClick = {
@@ -332,6 +333,7 @@ fun AlarmModuleScreen(
                                         fontSize = 40.sp,
                                         lineHeight = 46.sp,
                                         fontWeight = FontWeight.SemiBold,
+                                        fontFeatureSettings = "tnum",
                                         color = M3OnSurface
                                     ),
                                     modifier = Modifier.padding(end = 4.dp)
@@ -544,13 +546,14 @@ fun AlarmModuleScreen(
 
                 val cardContainerColor by animateColorAsState(
                     targetValue = if (alarm.isEnabled) M3PrimaryTint else M3SurfaceContainerLow,
-                    animationSpec = tween(220),
+                    animationSpec = M3ExpressiveMotion.ColorEffectsSpring,
                     label = "alarmCardBg"
                 )
 
                 M3ElevatedSurfaceCard(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .animateItem()
                         .testTag("alarm_card_${alarm.id}"),
                     containerColor = cardContainerColor,
                     cornerRadius = 28.dp,
@@ -635,6 +638,7 @@ fun AlarmModuleScreen(
                                         fontSize = 38.sp,
                                         lineHeight = 42.sp,
                                         fontWeight = if (alarm.isEnabled) FontWeight.SemiBold else FontWeight.Normal,
+                                        fontFeatureSettings = "tnum",
                                         color = if (alarm.isEnabled) M3OnSurface else M3OnSurfaceVariant
                                     ),
                                     modifier = Modifier.testTag("alarm_time_${alarm.id}")
@@ -763,9 +767,9 @@ fun AlarmModuleScreen(
 
         // Google Clock Material 3 Expressive Morphing Extended FAB
         val fabPressState = rememberM3ExpressivePress(
-            pressedScale = 0.90f,
+            pressedScale = 0.89f,
             restingCorner = 24.dp,
-            pressedCorner = 14.dp
+            pressedCorner = 12.dp
         )
         ExtendedFloatingActionButton(
             onClick = {

@@ -8,6 +8,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
+import com.example.util.AppLanguage
 import com.example.util.AppThemeMode
 
 private val TimeCraftLightM3ColorScheme = lightColorScheme(
@@ -74,6 +75,38 @@ private val TimeCraftBlackM3ColorScheme = darkColorScheme(
     onErrorContainer = DarkM3OnErrorContainer
 )
 
+private val TimeCraftMonochromeM3ColorScheme = lightColorScheme(
+    primary = MonoM3Primary,
+    onPrimary = MonoM3OnPrimary,
+    primaryContainer = MonoM3PrimaryContainer,
+    onPrimaryContainer = MonoM3OnPrimaryContainer,
+    secondary = MonoM3Secondary,
+    onSecondary = MonoM3OnSecondary,
+    secondaryContainer = MonoM3SecondaryContainer,
+    onSecondaryContainer = MonoM3OnSecondaryContainer,
+    tertiary = MonoM3Tertiary,
+    onTertiary = MonoM3OnTertiary,
+    tertiaryContainer = MonoM3TertiaryContainer,
+    onTertiaryContainer = MonoM3OnTertiaryContainer,
+    background = MonoM3Background,
+    onBackground = MonoM3OnSurface,
+    surface = MonoM3Surface,
+    onSurface = MonoM3OnSurface,
+    surfaceVariant = MonoM3SurfaceContainer,
+    onSurfaceVariant = MonoM3OnSurfaceVariant,
+    surfaceContainerLowest = MonoM3SurfaceContainerLowest,
+    surfaceContainerLow = MonoM3SurfaceContainerLow,
+    surfaceContainer = MonoM3SurfaceContainer,
+    surfaceContainerHigh = MonoM3SurfaceContainerHigh,
+    surfaceContainerHighest = MonoM3SurfaceContainerHighest,
+    outline = MonoM3Outline,
+    outlineVariant = MonoM3OutlineVariant,
+    error = MonoM3Error,
+    onError = MonoM3OnError,
+    errorContainer = MonoM3ErrorContainer,
+    onErrorContainer = MonoM3OnErrorContainer
+)
+
 val TimeCraftM3Shapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
@@ -85,12 +118,21 @@ val TimeCraftM3Shapes = Shapes(
 @Composable
 fun TimeCraftTheme(
     themeMode: AppThemeMode = AppThemeMode.LIGHT,
+    appLanguage: AppLanguage = activeAppLanguageState,
     content: @Composable () -> Unit
 ) {
-    val isBlack = themeMode == AppThemeMode.BLACK
-    isBlackThemeState = isBlack
-    val colorScheme = if (isBlack) TimeCraftBlackM3ColorScheme else TimeCraftLightM3ColorScheme
-    val typography = remember(isBlack) { buildTimeCraftTypography(isBlack) }
+    activeThemeModeState = themeMode
+    isBlackThemeState = themeMode == AppThemeMode.BLACK
+    activeAppLanguageState = appLanguage
+
+    val colorScheme = when (themeMode) {
+        AppThemeMode.BLACK -> TimeCraftBlackM3ColorScheme
+        AppThemeMode.MONOCHROME -> TimeCraftMonochromeM3ColorScheme
+        AppThemeMode.LIGHT -> TimeCraftLightM3ColorScheme
+    }
+    val typography = remember(themeMode, appLanguage) {
+        buildTimeCraftTypography(themeMode = themeMode, appLanguage = appLanguage)
+    }
 
     MaterialTheme(
         colorScheme = colorScheme,

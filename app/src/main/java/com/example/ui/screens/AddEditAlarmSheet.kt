@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.AlarmEntity
 import com.example.ui.components.GoogleMaterialSwitch
 import com.example.ui.components.M3ExpressiveIconButton
+import com.example.ui.components.M3ExpressiveMotion
 import com.example.ui.components.M3PillBadge
 import com.example.ui.components.M3PrimaryPillButton
 import com.example.ui.components.M3TonalCard
@@ -374,13 +375,13 @@ fun AddEditAlarmSheet(
                     ) {
                         val hourBoxBg by animateColorAsState(
                             targetValue = if (isSelectingHourOnDial) M3PrimaryContainer else M3Surface,
-                            animationSpec = tween(180),
+                            animationSpec = M3ExpressiveMotion.ColorEffectsSpring,
                             label = "hourBoxBg"
                         )
                         val hourBoxPress = rememberM3ExpressivePress(
-                            pressedScale = 0.93f,
+                            pressedScale = 0.92f,
                             restingCorner = 18.dp,
-                            pressedCorner = 12.dp
+                            pressedCorner = 11.dp
                         )
                         Surface(
                             onClick = {
@@ -407,6 +408,7 @@ fun AddEditAlarmSheet(
                                     style = MaterialTheme.typography.displayMedium.copy(
                                         fontSize = 38.sp,
                                         fontWeight = FontWeight.SemiBold,
+                                        fontFeatureSettings = "tnum",
                                         color = if (isSelectingHourOnDial) M3OnPrimaryContainer else M3OnSurface
                                     )
                                 )
@@ -425,13 +427,13 @@ fun AddEditAlarmSheet(
 
                         val minBoxBg by animateColorAsState(
                             targetValue = if (!isSelectingHourOnDial) M3PrimaryContainer else M3Surface,
-                            animationSpec = tween(180),
+                            animationSpec = M3ExpressiveMotion.ColorEffectsSpring,
                             label = "minBoxBg"
                         )
                         val minBoxPress = rememberM3ExpressivePress(
-                            pressedScale = 0.93f,
+                            pressedScale = 0.92f,
                             restingCorner = 18.dp,
-                            pressedCorner = 12.dp
+                            pressedCorner = 11.dp
                         )
                         Surface(
                             onClick = {
@@ -458,6 +460,7 @@ fun AddEditAlarmSheet(
                                     style = MaterialTheme.typography.displayMedium.copy(
                                         fontSize = 38.sp,
                                         fontWeight = FontWeight.SemiBold,
+                                        fontFeatureSettings = "tnum",
                                         color = if (!isSelectingHourOnDial) M3OnPrimaryContainer else M3OnSurface
                                     )
                                 )
@@ -478,13 +481,13 @@ fun AddEditAlarmSheet(
                                 listOf(false to "AM", true to "PM").forEach { (pmFlag, labelText) ->
                                     val selected = isPm == pmFlag
                                     val amPmPress = rememberM3ExpressivePress(
-                                        pressedScale = 0.91f,
+                                        pressedScale = 0.90f,
                                         restingCorner = 11.dp,
-                                        pressedCorner = 8.dp
+                                        pressedCorner = 7.dp
                                     )
                                     val amPmBg by animateColorAsState(
                                         targetValue = if (selected) M3PrimaryContainer else Color.Transparent,
-                                        animationSpec = tween(160),
+                                        animationSpec = M3ExpressiveMotion.ColorEffectsSpring,
                                         label = "amPmBg_$labelText"
                                     )
                                     Surface(

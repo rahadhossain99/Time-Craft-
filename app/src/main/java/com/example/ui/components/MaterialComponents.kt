@@ -4,8 +4,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -56,14 +56,16 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -77,6 +79,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.M3Error
@@ -93,125 +97,225 @@ import com.example.ui.theme.M3SurfaceContainer
 import com.example.ui.theme.M3SurfaceContainerHigh
 import com.example.ui.theme.M3SurfaceContainerHighest
 import com.example.ui.theme.M3SurfaceContainerLow
+import com.example.ui.theme.activeThemeModeState
 import com.example.ui.theme.isBlackThemeState
 import com.example.util.AppLanguage
+import com.example.util.AppThemeMode
 import com.example.util.BengaliUtils
 import com.example.util.LocalAppLanguage
 import com.example.util.SoundAndHaptics
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Google Material 3 Expressive Press & Shape-Morphing Physics State.
- * Ensures every button tap — even a quick 15ms tap — visibly compresses, morphs its
- * corner radius (pill <-> squircle), triggers a subtle touch-down micro-haptic,
- * and rebounds with a lively underdamped spring overshoot.
+ * Centralized Google Material 3 Expressive Physics Spring Tokens.
+ * Separates spatial motion (expressive, fluid underdamped rebound) from effects motion
+ * (critically damped color & opacity transitions with zero flicker or overshoot).
+ */
+object M3ExpressiveMotion {
+    val PressCompressionSpring = spring<Float>(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = 1200f
+    )
+    val BouncyReboundSpring = spring<Float>(
+        dampingRatio = 0.44f,
+        stiffness = 360f
+    )
+    val CornerMorphSpring = spring<Float>(
+        dampingRatio = 0.48f,
+        stiffness = 400f
+    )
+    val FastSpatialSpring = spring<Float>(
+        dampingRatio = 0.54f,
+        stiffness = 700f
+    )
+    val DefaultSpatialSpring = spring<Float>(
+        dampingRatio = 0.62f,
+        stiffness = 420f
+    )
+    val ExpandSpatialSpring = spring<IntSize>(
+        dampingRatio = 0.72f,
+        stiffness = 400f
+    )
+    val DigitSlideSpring = spring<IntOffset>(
+        dampingRatio = 0.78f,
+        stiffness = 520f
+    )
+    val EffectsSpring = spring<Float>(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = 700f
+    )
+    val ColorEffectsSpring = spring<Color>(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = 620f
+    )
+}
+
+/**
+ * Stable, zero-reallocation Google Material 3 Expressive Press & Shape-Morphing Physics State.
+ * Reads scale and corner radius directly from Animatables without reallocating per frame,
+ * keeping 60-120fps physics silky and completely free of recomposition jitter.
  */
 @Stable
 class M3ExpressivePressState(
     val interactionSource: MutableInteractionSource,
-    private val scaleAnim: Animatable<Float, *>,
-    val isPressedOrDipping: Boolean,
-    val cornerRadius: Dp
+    private val scaleAnim: Animatable<Float, AnimationVector1D>,
+    private val cornerAnim: Animatable<Float, AnimationVector1D>,
+    private val pressedState: MutableState<Boolean>
 ) {
     val scale: Float
         get() = scaleAnim.value
+
+    val cornerRadius: Dp
+        get() = cornerAnim.value.coerceAtLeast(0f).dp
+
+    val isPressedOrDipping: Boolean
+        get() = pressedState.value
 }
 
 @Composable
 fun rememberM3ExpressivePress(
     enabled: Boolean = true,
-    pressedScale: Float = 0.91f,
-    restingCorner: Dp = 50.dp,
-    pressedCorner: Dp = 16.dp,
+    pressedScale: Float = 0.90f,
+    restingCorner: Dp = 26.dp,
+    pressedCorner: Dp = 12.dp,
     enableTouchDownHaptic: Boolean = true
 ): M3ExpressivePressState {
     val context = LocalContext.current
+    // Clamp resting corner to realistic pill radius (<= 26dp) so pill -> squircle morphing
+    // begins visibly on the very first millisecond of touch rather than wasting travel in a clamped dead-zone.
+    val effectiveRestingCorner = restingCorner.value.coerceAtMost(26f)
+    val effectivePressedCorner = pressedCorner.value.coerceAtMost(effectiveRestingCorner)
+
     val interactionSource = remember { MutableInteractionSource() }
     val scaleAnim = remember { Animatable(1f) }
-    var isPressedOrDipping by remember { mutableStateOf(false) }
+    val cornerAnim = remember { Animatable(effectiveRestingCorner) }
+    val pressedState = remember { mutableStateOf(false) }
+
+    val latestPressedScale by rememberUpdatedState(pressedScale)
+    val latestRestingCorner by rememberUpdatedState(effectiveRestingCorner)
+    val latestPressedCorner by rememberUpdatedState(effectivePressedCorner)
+    val latestEnableHaptic by rememberUpdatedState(enableTouchDownHaptic)
+
+    // Smoothly morph resting corner when dynamic state changes (e.g., Timer Start/Pause pill <-> squircle)
+    LaunchedEffect(effectiveRestingCorner, enabled) {
+        if (!pressedState.value) {
+            if (!enabled) {
+                cornerAnim.snapTo(effectiveRestingCorner)
+            } else if (kotlin.math.abs(cornerAnim.value - effectiveRestingCorner) > 0.25f) {
+                cornerAnim.animateTo(
+                    targetValue = effectiveRestingCorner,
+                    animationSpec = M3ExpressiveMotion.CornerMorphSpring
+                )
+            }
+        }
+    }
 
     LaunchedEffect(interactionSource, enabled) {
         if (!enabled) {
-            isPressedOrDipping = false
+            pressedState.value = false
             scaleAnim.snapTo(1f)
+            cornerAnim.snapTo(latestRestingCorner)
             return@LaunchedEffect
         }
         var activeAnimJob: Job? = null
         interactionSource.interactions.collect { interaction ->
             when (interaction) {
                 is PressInteraction.Press -> {
-                    if (enableTouchDownHaptic) {
+                    if (latestEnableHaptic) {
                         SoundAndHaptics.performLightTouchDownHaptic(context)
                     }
-                    isPressedOrDipping = true
+                    pressedState.value = true
                     activeAnimJob?.cancel()
                     activeAnimJob = launch {
-                        scaleAnim.animateTo(
-                            targetValue = pressedScale,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = 1400f
-                            )
-                        )
+                        coroutineScope {
+                            launch {
+                                scaleAnim.animateTo(
+                                    targetValue = latestPressedScale,
+                                    animationSpec = M3ExpressiveMotion.PressCompressionSpring
+                                )
+                            }
+                            launch {
+                                cornerAnim.animateTo(
+                                    targetValue = latestPressedCorner,
+                                    animationSpec = M3ExpressiveMotion.PressCompressionSpring
+                                )
+                            }
+                        }
                     }
                 }
                 is PressInteraction.Release -> {
                     activeAnimJob?.cancel()
                     activeAnimJob = launch {
-                        // Guarantee visible compression even on ultra-fast finger taps
-                        if (scaleAnim.value > pressedScale + 0.025f) {
-                            scaleAnim.animateTo(
-                                targetValue = pressedScale,
-                                animationSpec = tween(durationMillis = 40)
-                            )
+                        // Guarantee a clear, tactile dip + corner morph even on ultra-quick taps
+                        if (scaleAnim.value > latestPressedScale + 0.02f) {
+                            coroutineScope {
+                                launch {
+                                    scaleAnim.animateTo(
+                                        targetValue = latestPressedScale,
+                                        animationSpec = tween(durationMillis = 46)
+                                    )
+                                }
+                                launch {
+                                    cornerAnim.animateTo(
+                                        targetValue = latestPressedCorner,
+                                        animationSpec = tween(durationMillis = 46)
+                                    )
+                                }
+                            }
                         }
-                        isPressedOrDipping = false
-                        // Expressive Google Material 3 bouncy spring rebound
-                        scaleAnim.animateTo(
-                            targetValue = 1f,
-                            animationSpec = spring(
-                                dampingRatio = 0.44f,
-                                stiffness = 520f
-                            )
-                        )
+                        pressedState.value = false
+                        // Silky Google Material 3 Expressive underdamped spring rebound in lockstep
+                        coroutineScope {
+                            launch {
+                                scaleAnim.animateTo(
+                                    targetValue = 1f,
+                                    animationSpec = M3ExpressiveMotion.BouncyReboundSpring
+                                )
+                            }
+                            launch {
+                                cornerAnim.animateTo(
+                                    targetValue = latestRestingCorner,
+                                    animationSpec = M3ExpressiveMotion.CornerMorphSpring
+                                )
+                            }
+                        }
                     }
                 }
                 is PressInteraction.Cancel -> {
-                    isPressedOrDipping = false
+                    pressedState.value = false
                     activeAnimJob?.cancel()
                     activeAnimJob = launch {
-                        scaleAnim.animateTo(
-                            targetValue = 1f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMedium
-                            )
-                        )
+                        coroutineScope {
+                            launch {
+                                scaleAnim.animateTo(
+                                    targetValue = 1f,
+                                    animationSpec = M3ExpressiveMotion.DefaultSpatialSpring
+                                )
+                            }
+                            launch {
+                                cornerAnim.animateTo(
+                                    targetValue = latestRestingCorner,
+                                    animationSpec = M3ExpressiveMotion.DefaultSpatialSpring
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     }
 
-    val animatedCorner by animateDpAsState(
-        targetValue = if (isPressedOrDipping && enabled) pressedCorner else restingCorner,
-        animationSpec = spring(
-            dampingRatio = 0.55f,
-            stiffness = 700f
-        ),
-        label = "m3ExpressiveCorner"
-    )
-
-    return remember(interactionSource, scaleAnim, isPressedOrDipping, animatedCorner) {
+    return remember(interactionSource) {
         M3ExpressivePressState(
             interactionSource = interactionSource,
             scaleAnim = scaleAnim,
-            isPressedOrDipping = isPressedOrDipping,
-            cornerRadius = animatedCorner
+            cornerAnim = cornerAnim,
+            pressedState = pressedState
         )
     }
 }
@@ -225,8 +329,8 @@ fun M3ExpressiveSurfaceButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    restingCorner: Dp = 50.dp,
-    pressedCorner: Dp = 16.dp,
+    restingCorner: Dp = 26.dp,
+    pressedCorner: Dp = 12.dp,
     pressedScale: Float = 0.90f,
     containerColor: Color = M3SurfaceContainerLow,
     pressedContainerColor: Color = containerColor,
@@ -245,7 +349,7 @@ fun M3ExpressiveSurfaceButton(
     )
     val animatedBg by animateColorAsState(
         targetValue = if (pressState.isPressedOrDipping && enabled) pressedContainerColor else containerColor,
-        animationSpec = tween(durationMillis = 110),
+        animationSpec = M3ExpressiveMotion.ColorEffectsSpring,
         label = "m3ExpressiveSurfaceBg"
     )
 
@@ -342,22 +446,32 @@ fun GoogleClockBrandIcon(
         110f
     }
 
+    val isMono = activeThemeModeState == AppThemeMode.MONOCHROME
+    val bezelColor = if (isMono) Color(0xFF141416) else Color(0xFF1A73E8)
+    val faceColor = if (isMono) Color(0xFFF4F5F7) else Color(0xFFE8F0FE)
+    val cardinalDotColor = if (isMono) Color(0xFF141416) else Color(0xFF1A73E8)
+    val minorDotColor = if (isMono) Color(0xFF9AA0A6) else Color(0xFF8AB4F8)
+    val hourHandColor = if (isMono) Color(0xFF111113) else Color(0xFF041E49)
+    val minuteHandColor = if (isMono) Color(0xFF3C4043) else Color(0xFF1A73E8)
+    val secondHandColor = if (isMono) Color(0xFF5F6368) else Color(0xFFEA4335)
+    val pivotCapColor = if (isMono) Color(0xFF141416) else Color(0xFFEA4335)
+
     Canvas(modifier = modifier) {
         val cx = size.width / 2f
         val cy = size.height / 2f
         val outerR = size.minDimension / 2f
 
-        // 1. Vibrant Google Blue Outer Bezel
+        // 1. Outer Bezel
         drawCircle(
-            color = Color(0xFF1A73E8),
+            color = bezelColor,
             radius = outerR,
             center = Offset(cx, cy)
         )
 
-        // 2. Soft Sky Blue Dial Face (#D3E3FD -> #E8F0FE)
+        // 2. Dial Face
         val innerR = outerR * 0.78f
         drawCircle(
-            color = Color(0xFFE8F0FE),
+            color = faceColor,
             radius = innerR,
             center = Offset(cx, cy)
         )
@@ -370,17 +484,17 @@ fun GoogleClockBrandIcon(
             val dy = cy + (dotOrbit * sin(rad)).toFloat()
             val isCardinal = i % 3 == 0
             drawCircle(
-                color = if (isCardinal) Color(0xFF1A73E8) else Color(0xFF8AB4F8),
+                color = if (isCardinal) cardinalDotColor else minorDotColor,
                 radius = if (isCardinal) outerR * 0.045f else outerR * 0.028f,
                 center = Offset(dx, dy)
             )
         }
 
-        // 4. Hour Hand (Deep Google Navy #041E49)
+        // 4. Hour Hand
         val hourRad = Math.toRadians(hourAngleDeg.toDouble())
         val hourLen = innerR * 0.50f
         drawLine(
-            color = Color(0xFF041E49),
+            color = hourHandColor,
             start = Offset(cx, cy),
             end = Offset(
                 cx + (hourLen * cos(hourRad)).toFloat(),
@@ -390,11 +504,11 @@ fun GoogleClockBrandIcon(
             cap = StrokeCap.Round
         )
 
-        // 5. Minute Hand (Google Blue #1A73E8)
+        // 5. Minute Hand
         val minRad = Math.toRadians(minuteAngleDeg.toDouble())
         val minLen = innerR * 0.70f
         drawLine(
-            color = Color(0xFF1A73E8),
+            color = minuteHandColor,
             start = Offset(cx, cy),
             end = Offset(
                 cx + (minLen * cos(minRad)).toFloat(),
@@ -404,11 +518,11 @@ fun GoogleClockBrandIcon(
             cap = StrokeCap.Round
         )
 
-        // 6. Second Hand (Google Coral Red #EA4335)
+        // 6. Second Hand
         val secRad = Math.toRadians(secondAngleDeg.toDouble())
         val secLen = innerR * 0.76f
         drawLine(
-            color = Color(0xFFEA4335),
+            color = secondHandColor,
             start = Offset(
                 cx - (innerR * 0.18f * cos(secRad)).toFloat(),
                 cy - (innerR * 0.18f * sin(secRad)).toFloat()
@@ -423,7 +537,7 @@ fun GoogleClockBrandIcon(
 
         // 7. Center Pivot Cap
         drawCircle(
-            color = Color(0xFFEA4335),
+            color = pivotCapColor,
             radius = outerR * 0.11f,
             center = Offset(cx, cy)
         )
@@ -461,13 +575,10 @@ fun GoogleMaterialSwitch(
             initialized = true
             return@LaunchedEffect
         }
-        thumbBounce.snapTo(0.82f)
+        thumbBounce.snapTo(0.80f)
         thumbBounce.animateTo(
             targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = 0.42f,
-                stiffness = 540f
-            )
+            animationSpec = M3ExpressiveMotion.BouncyReboundSpring
         )
     }
 
@@ -522,20 +633,21 @@ fun M3ElevatedSurfaceCard(
     val context = LocalContext.current
     val animatedContainerColor by animateColorAsState(
         targetValue = containerColor,
-        animationSpec = tween(220),
+        animationSpec = M3ExpressiveMotion.ColorEffectsSpring,
         label = "m3CardColor"
     )
     val border = when {
         borderColor != Color.Transparent && borderColor != M3OutlineVariant -> BorderStroke(1.dp, borderColor)
+        activeThemeModeState == AppThemeMode.MONOCHROME -> BorderStroke(0.9.dp, M3OutlineVariant.copy(alpha = 0.85f))
         isBlackThemeState -> BorderStroke(0.8.dp, M3OutlineVariant.copy(alpha = 0.55f))
         else -> null
     }
 
     if (onClick != null) {
         val pressState = rememberM3ExpressivePress(
-            pressedScale = 0.96f,
+            pressedScale = 0.965f,
             restingCorner = cornerRadius,
-            pressedCorner = (cornerRadius - 6.dp).coerceAtLeast(14.dp)
+            pressedCorner = (cornerRadius - 8.dp).coerceAtLeast(14.dp)
         )
         Surface(
             onClick = {
@@ -582,11 +694,12 @@ fun M3TonalCard(
     val context = LocalContext.current
     val animatedContainerColor by animateColorAsState(
         targetValue = containerColor,
-        animationSpec = tween(220),
+        animationSpec = M3ExpressiveMotion.ColorEffectsSpring,
         label = "m3TonalCardColor"
     )
     val border = when {
         borderColor != null && borderColor != M3OutlineVariant -> BorderStroke(1.dp, borderColor)
+        activeThemeModeState == AppThemeMode.MONOCHROME -> BorderStroke(0.9.dp, M3OutlineVariant.copy(alpha = 0.8f))
         isBlackThemeState -> BorderStroke(0.8.dp, M3OutlineVariant.copy(alpha = 0.5f))
         else -> null
     }
@@ -707,18 +820,18 @@ fun M3PrimaryPillButton(
     val context = LocalContext.current
     val pressState = rememberM3ExpressivePress(
         enabled = enabled,
-        pressedScale = 0.91f,
+        pressedScale = 0.90f,
         restingCorner = cornerRadius,
-        pressedCorner = 16.dp
+        pressedCorner = 12.dp
     )
     val animatedContainer by animateColorAsState(
         targetValue = containerColor,
-        animationSpec = tween(180),
+        animationSpec = M3ExpressiveMotion.ColorEffectsSpring,
         label = "primaryBtnBg"
     )
     val animatedContent by animateColorAsState(
         targetValue = contentColor,
-        animationSpec = tween(180),
+        animationSpec = M3ExpressiveMotion.ColorEffectsSpring,
         label = "primaryBtnFg"
     )
 
@@ -760,18 +873,18 @@ fun M3TonalPillButton(
     val context = LocalContext.current
     val pressState = rememberM3ExpressivePress(
         enabled = enabled,
-        pressedScale = 0.91f,
-        restingCorner = 50.dp,
-        pressedCorner = 16.dp
+        pressedScale = 0.90f,
+        restingCorner = 26.dp,
+        pressedCorner = 12.dp
     )
     val animatedContainer by animateColorAsState(
         targetValue = containerColor,
-        animationSpec = tween(180),
+        animationSpec = M3ExpressiveMotion.ColorEffectsSpring,
         label = "tonalBtnBg"
     )
     val animatedContent by animateColorAsState(
         targetValue = contentColor,
-        animationSpec = tween(180),
+        animationSpec = M3ExpressiveMotion.ColorEffectsSpring,
         label = "tonalBtnFg"
     )
 
@@ -811,9 +924,9 @@ fun M3OutlinedPillButton(
     val context = LocalContext.current
     val pressState = rememberM3ExpressivePress(
         enabled = enabled,
-        pressedScale = 0.91f,
-        restingCorner = 50.dp,
-        pressedCorner = 16.dp
+        pressedScale = 0.90f,
+        restingCorner = 26.dp,
+        pressedCorner = 12.dp
     )
     OutlinedButton(
         onClick = {
@@ -994,7 +1107,9 @@ fun TabularDigitsText(
         text.forEach { ch ->
             val isPunctuation = ch == ':' || ch == '.'
             Box(
-                modifier = Modifier.width(if (isPunctuation) colonCellWidth else digitCellWidth),
+                modifier = Modifier
+                    .width(if (isPunctuation) colonCellWidth else digitCellWidth)
+                    .clipToBounds(),
                 contentAlignment = Alignment.Center
             ) {
                 if (animateDigits && !isPunctuation) {
@@ -1002,12 +1117,12 @@ fun TabularDigitsText(
                         targetState = ch,
                         transitionSpec = {
                             (slideInVertically(
-                                animationSpec = tween(durationMillis = 170)
-                            ) { height -> -height / 2 } + fadeIn(tween(150)))
+                                animationSpec = M3ExpressiveMotion.DigitSlideSpring
+                            ) { height -> -height / 2 } + fadeIn(tween(140)))
                                 .togetherWith(
                                     slideOutVertically(
-                                        animationSpec = tween(durationMillis = 150)
-                                    ) { height -> height / 2 } + fadeOut(tween(120))
+                                        animationSpec = M3ExpressiveMotion.DigitSlideSpring
+                                    ) { height -> height / 2 } + fadeOut(tween(110))
                                 )
                         },
                         label = "m3RollingDigit"

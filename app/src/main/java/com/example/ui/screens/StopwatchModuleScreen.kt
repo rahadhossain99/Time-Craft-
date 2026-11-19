@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.M3ElevatedSurfaceCard
+import com.example.ui.components.M3ExpressiveMotion
 import com.example.ui.components.M3PillBadge
 import com.example.ui.components.M3PrimaryPillButton
 import com.example.ui.components.M3StatTile
@@ -115,7 +116,7 @@ fun StopwatchModuleScreen(
     )
     val accentColor by animateColorAsState(
         targetValue = if (state.isRunning) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
-        animationSpec = tween(220),
+        animationSpec = M3ExpressiveMotion.ColorEffectsSpring,
         label = "stopwatchAccentColor"
     )
     val secondaryAccentColor by animateColorAsState(
@@ -124,7 +125,7 @@ fun StopwatchModuleScreen(
         } else {
             MaterialTheme.colorScheme.secondary
         },
-        animationSpec = tween(220),
+        animationSpec = M3ExpressiveMotion.ColorEffectsSpring,
         label = "stopwatchSecondaryAccent"
     )
     val trackBgColor = if (state.isRunning) {
@@ -357,8 +358,8 @@ fun StopwatchModuleScreen(
                     val stopwatchStartWeight by animateFloatAsState(
                         targetValue = if (state.isRunning) 1.65f else 1.35f,
                         animationSpec = spring(
-                            dampingRatio = 0.58f,
-                            stiffness = 420f
+                            dampingRatio = 0.56f,
+                            stiffness = 380f
                         ),
                         label = "stopwatchStartWeight"
                     )
@@ -370,7 +371,7 @@ fun StopwatchModuleScreen(
                             onClick = onToggleStartStop,
                             containerColor = if (state.isRunning) M3PrimaryContainer else M3Primary,
                             contentColor = if (state.isRunning) M3OnPrimaryContainer else M3OnPrimary,
-                            cornerRadius = if (state.isRunning) 20.dp else 50.dp,
+                            cornerRadius = if (state.isRunning) 16.dp else 26.dp,
                             modifier = Modifier
                                 .weight(stopwatchStartWeight)
                                 .testTag("stopwatch_start_stop_button")

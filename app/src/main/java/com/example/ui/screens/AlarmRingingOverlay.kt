@@ -1,9 +1,13 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColor
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -50,10 +55,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.M3ElevatedSurfaceCard
+import com.example.ui.components.M3ExpressiveIconButton
+import com.example.ui.components.M3ExpressiveMotion
 import com.example.ui.components.M3PillBadge
 import com.example.ui.components.M3PrimaryPillButton
 import com.example.ui.components.M3TonalCard
 import com.example.ui.components.M3TonalPillButton
+import com.example.ui.components.rememberM3ExpressivePress
 import com.example.ui.theme.M3Background
 import com.example.ui.theme.M3Error
 import com.example.ui.theme.M3ErrorContainer
@@ -88,14 +96,33 @@ fun AlarmRingingOverlay(
     val lang = LocalAppLanguage.current
     val isEn = lang == AppLanguage.ENGLISH
 
-    val isPulse = (System.currentTimeMillis() / 600L) % 2L == 0L
-    val pulsingHaloColor by animateColorAsState(
-        targetValue = if (isPulse) M3ErrorContainer else M3PrimaryTint,
+    val infiniteTransition = rememberInfiniteTransition(label = "alarmRingPulse")
+    val pulsingHaloColor by infiniteTransition.animateColor(
+        initialValue = M3ErrorContainer,
+        targetValue = M3PrimaryTint,
         animationSpec = infiniteRepeatable(
-            animation = tween(600),
+            animation = tween(durationMillis = 680, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "ringPulseHalo"
+    )
+    val haloBreathScale by infiniteTransition.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 680, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "ringHaloBreathScale"
+    )
+    val bellTiltDeg by infiniteTransition.animateFloat(
+        initialValue = -9f,
+        targetValue = 9f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 340, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "ringBellTilt"
     )
 
     val activeSoundName = SoundAndHaptics.getSoundDisplayName(state.soundType, state.customSoundName, lang)
@@ -114,11 +141,8 @@ fun AlarmRingingOverlay(
             CenterAlignedTopAppBar(
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = M3Background),
                 navigationIcon = {
-                    IconButton(
-                        onClick = {
-                            SoundAndHaptics.performMechanicalClick(context)
-                            onDismissAlarm()
-                        },
+                    M3ExpressiveIconButton(
+                        onClick = onDismissAlarm,
                         modifier = Modifier.testTag("ring_page_back_button")
                     ) {
                         Icon(
@@ -168,14 +192,23 @@ fun AlarmRingingOverlay(
                     Surface(
                         shape = CircleShape,
                         color = pulsingHaloColor,
-                        modifier = Modifier.size(72.dp)
+                        modifier = Modifier
+                            .size(72.dp)
+                            .graphicsLayer {
+                                scaleX = haloBreathScale
+                                scaleY = haloBreathScale
+                            }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Outlined.NotificationsActive,
                                 contentDescription = null,
                                 tint = M3Error,
-                                modifier = Modifier.size(34.dp)
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .graphicsLayer {
+                                        rotationZ = bellTiltDeg
+                                    }
                             )
                         }
                     }
@@ -269,16 +302,31 @@ fun AlarmRingingOverlay(
                         listOf(1, 2, 3, 5).forEach { mins ->
                             val isSelected = state.selectedRingMinutes == mins
                             val chipText = if (isEn) "${mins}m" else "${BengaliUtils.toBengaliDigits(mins)} মিঃ"
+                            val chipPress = rememberM3ExpressivePress(
+                                pressedScale = 0.90f,
+                                restingCorner = 22.dp,
+                                pressedCorner = 11.dp
+                            )
+                            val chipBg by animateColorAsState(
+                                targetValue = if (isSelected || chipPress.isPressedOrDipping) M3PrimaryContainer else M3Surface,
+                                animationSpec = M3ExpressiveMotion.ColorEffectsSpring,
+                                label = "ringDurBg_$mins"
+                            )
                             Surface(
                                 onClick = {
                                     SoundAndHaptics.performMechanicalClick(context)
                                     onChangeRingDurationMinutes(mins)
                                 },
-                                shape = RoundedCornerShape(50),
-                                color = if (isSelected) M3PrimaryContainer else M3Surface,
+                                interactionSource = chipPress.interactionSource,
+                                shape = RoundedCornerShape(chipPress.cornerRadius),
+                                color = chipBg,
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(42.dp)
+                                    .graphicsLayer {
+                                        scaleX = chipPress.scale
+                                        scaleY = chipPress.scale
+                                    }
                                     .testTag("ring_duration_btn_$mins")
                             ) {
                                 Box(contentAlignment = Alignment.Center) {

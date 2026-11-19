@@ -52,6 +52,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.LightMode
@@ -122,6 +123,7 @@ import com.example.security.PinVerifyResult
 import com.example.ui.components.GoogleMaterialSwitch
 import com.example.ui.components.M3ElevatedSurfaceCard
 import com.example.ui.components.M3ExpressiveIconButton
+import com.example.ui.components.M3ExpressiveMotion
 import com.example.ui.components.M3ExpressiveSurfaceButton
 import com.example.ui.components.M3OutlinedPillButton
 import com.example.ui.components.M3PillBadge
@@ -1491,24 +1493,32 @@ fun SecuritySettingsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Concise Feedback Banner
-            if (feedbackBanner != null) {
-                M3TonalCard(
-                    containerColor = if (isFeedbackError) M3ErrorContainer else M3TertiaryContainer,
-                    cornerRadius = 18.dp,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 520.dp)
-                        .testTag("security_feedback_banner")
-                ) {
-                    Text(
-                        text = feedbackBanner!!,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isFeedbackError) M3OnErrorContainer else M3OnTertiaryContainer
+            // Concise Feedback Banner with smooth M3 Expressive spring reveal
+            AnimatedVisibility(
+                visible = feedbackBanner != null,
+                enter = expandVertically(M3ExpressiveMotion.ExpandSpatialSpring) +
+                    fadeIn(tween(180)) +
+                    scaleIn(initialScale = 0.96f, animationSpec = M3ExpressiveMotion.DefaultSpatialSpring),
+                exit = shrinkVertically(M3ExpressiveMotion.ExpandSpatialSpring) + fadeOut(tween(140))
+            ) {
+                feedbackBanner?.let { bannerMessage ->
+                    M3TonalCard(
+                        containerColor = if (isFeedbackError) M3ErrorContainer else M3TertiaryContainer,
+                        cornerRadius = 18.dp,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 520.dp)
+                            .testTag("security_feedback_banner")
+                    ) {
+                        Text(
+                            text = bannerMessage,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isFeedbackError) M3OnErrorContainer else M3OnTertiaryContainer
+                            )
                         )
-                    )
+                    }
                 }
             }
 
@@ -1627,15 +1637,15 @@ fun SecuritySettingsScreen(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = if (selectedThemeMode == AppThemeMode.BLACK) M3PrimaryContainer else M3Surface,
+                            color = if (selectedThemeMode != AppThemeMode.LIGHT) M3PrimaryContainer else M3Surface,
                             modifier = Modifier.size(42.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = if (selectedThemeMode == AppThemeMode.BLACK) {
-                                        Icons.Outlined.DarkMode
-                                    } else {
-                                        Icons.Outlined.LightMode
+                                    imageVector = when (selectedThemeMode) {
+                                        AppThemeMode.BLACK -> Icons.Outlined.DarkMode
+                                        AppThemeMode.MONOCHROME -> Icons.Outlined.Contrast
+                                        AppThemeMode.LIGHT -> Icons.Outlined.LightMode
                                     },
                                     contentDescription = null,
                                     tint = M3Primary,
@@ -1654,10 +1664,10 @@ fun SecuritySettingsScreen(
                                 modifier = Modifier.testTag("app_theme_card_title")
                             )
                             Text(
-                                text = if (selectedThemeMode == AppThemeMode.BLACK) {
-                                    if (isEn) "Dark theme active" else "ডার্ক থিম চালু আছে"
-                                } else {
-                                    if (isEn) "Light theme active" else "লাইট থিম চালু আছে"
+                                text = when (selectedThemeMode) {
+                                    AppThemeMode.BLACK -> if (isEn) "Dark theme active" else "ডার্ক থিম চালু আছে"
+                                    AppThemeMode.MONOCHROME -> if (isEn) "Monochrome ink active" else "মনোক্রোম থিম চালু আছে"
+                                    AppThemeMode.LIGHT -> if (isEn) "Light theme active" else "লাইট থিম চালু আছে"
                                 },
                                 style = MaterialTheme.typography.bodySmall.copy(color = M3OnSurfaceVariant)
                             )
@@ -1666,6 +1676,7 @@ fun SecuritySettingsScreen(
 
                     val themeOptions = listOf(
                         AppThemeMode.LIGHT to (if (isEn) "Light" else "লাইট"),
+                        AppThemeMode.MONOCHROME to (if (isEn) "Mono" else "মনোক্রোম"),
                         AppThemeMode.BLACK to (if (isEn) "Dark" else "ডার্ক")
                     )
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -1692,15 +1703,18 @@ fun SecuritySettingsScreen(
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 48.dp)
                                     .testTag(
-                                        if (themeOption == AppThemeMode.BLACK) {
-                                            "theme_option_black"
-                                        } else {
-                                            "theme_option_light"
+                                        when (themeOption) {
+                                            AppThemeMode.BLACK -> "theme_option_black"
+                                            AppThemeMode.MONOCHROME -> "theme_option_monochrome"
+                                            AppThemeMode.LIGHT -> "theme_option_light"
                                         }
                                     ),
                                 label = {
                                     Text(
                                         text = label,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
                                         style = MaterialTheme.typography.labelLarge.copy(
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                         )
@@ -2018,8 +2032,8 @@ fun SecuritySettingsScreen(
 
                     AnimatedVisibility(
                         visible = isTimerSoundExpanded,
-                        enter = expandVertically(tween(220)) + fadeIn(tween(180)),
-                        exit = shrinkVertically(tween(180)) + fadeOut(tween(140))
+                        enter = expandVertically(M3ExpressiveMotion.ExpandSpatialSpring) + fadeIn(tween(180)),
+                        exit = shrinkVertically(M3ExpressiveMotion.ExpandSpatialSpring) + fadeOut(tween(140))
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             // Options 1..10: Tap any sound to select & listen; tap again while playing to stop
@@ -2238,8 +2252,8 @@ fun SecuritySettingsScreen(
             // 3. SUB-SECTIONS CONTAINER (Visible ONLY when Master Screen Lock is ON)
             AnimatedVisibility(
                 visible = isScreenLockMasterOpen,
-                enter = expandVertically(tween(220)) + fadeIn(tween(180)),
-                exit = shrinkVertically(tween(200)) + fadeOut(tween(140))
+                enter = expandVertically(M3ExpressiveMotion.ExpandSpatialSpring) + fadeIn(tween(180)),
+                exit = shrinkVertically(M3ExpressiveMotion.ExpandSpatialSpring) + fadeOut(tween(140))
             ) {
                 Column(
                     modifier = Modifier

@@ -5,7 +5,8 @@ import androidx.compose.runtime.compositionLocalOf
 
 enum class AppThemeMode {
     LIGHT,
-    BLACK
+    BLACK,
+    MONOCHROME
 }
 
 val LocalAppThemeMode = compositionLocalOf { AppThemeMode.LIGHT }
@@ -18,7 +19,11 @@ object AppThemeManager {
         return try {
             val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val saved = prefs.getString(KEY_APP_THEME_MODE, AppThemeMode.LIGHT.name)
-            if (saved == AppThemeMode.BLACK.name) AppThemeMode.BLACK else AppThemeMode.LIGHT
+            when (saved) {
+                AppThemeMode.BLACK.name -> AppThemeMode.BLACK
+                AppThemeMode.MONOCHROME.name -> AppThemeMode.MONOCHROME
+                else -> AppThemeMode.LIGHT
+            }
         } catch (_: Throwable) {
             AppThemeMode.LIGHT
         }

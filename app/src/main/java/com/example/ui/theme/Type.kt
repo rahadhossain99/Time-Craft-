@@ -1,55 +1,111 @@
 package com.example.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.util.AppLanguage
+import com.example.util.AppThemeMode
 
-// System SansSerif natively pairs Google Roboto/Google Sans with Android's built-in Noto Sans Bengali,
-// preventing custom-TTF fallback width miscalculation that clipped the 4th digit in Bengali times (e.g. ০৭:৪৫).
-val DisplayGoogleFontFamily = FontFamily.SansSerif
-val BodyGoogleFontFamily = FontFamily.SansSerif
-val MonoDigitsFontFamily = FontFamily.SansSerif
+// Reactive language state so typography automatically selects native Bengali + harmonized Latin
+// (Hind Siliguri) in Bengali mode and crisp geometric Google Clock typography (Outfit + Plus Jakarta Sans) in English mode.
+var activeAppLanguageState: AppLanguage by mutableStateOf(AppLanguage.BENGALI)
 
-fun buildTimeCraftTypography(isBlackTheme: Boolean): Typography {
-    val primaryInk = if (isBlackTheme) DarkM3OnSurface else LightM3OnSurface
-    val secondaryInk = if (isBlackTheme) DarkM3OnSurfaceVariant else LightM3OnSurfaceVariant
+// Native Bengali + Latin harmonized Google Font — prevents fallback glyph width clipping on Bengali times (e.g. ০৭:৪৫).
+val HindSiliguriFontFamily = FontFamily(
+    Font(R.font.hind_siliguri, FontWeight.Normal),
+    Font(R.font.hind_siliguri, FontWeight.Medium),
+    Font(R.font.hind_siliguri, FontWeight.SemiBold),
+    Font(R.font.hind_siliguri, FontWeight.Bold)
+)
+
+// Geometric Google Display & Clock Numerals font for English UI
+val OutfitFontFamily = FontFamily(
+    Font(R.font.outfit, FontWeight.Normal),
+    Font(R.font.outfit, FontWeight.Medium),
+    Font(R.font.outfit, FontWeight.SemiBold),
+    Font(R.font.outfit, FontWeight.Bold)
+)
+
+// Crisp, legible humanist-geometric UI font for English body & labels
+val PlusJakartaSansFontFamily = FontFamily(
+    Font(R.font.plus_jakarta_sans, FontWeight.Normal),
+    Font(R.font.plus_jakarta_sans, FontWeight.Medium),
+    Font(R.font.plus_jakarta_sans, FontWeight.SemiBold),
+    Font(R.font.plus_jakarta_sans, FontWeight.Bold)
+)
+
+val DisplayGoogleFontFamily: FontFamily
+    get() = if (activeAppLanguageState == AppLanguage.ENGLISH) OutfitFontFamily else HindSiliguriFontFamily
+
+val BodyGoogleFontFamily: FontFamily
+    get() = if (activeAppLanguageState == AppLanguage.ENGLISH) PlusJakartaSansFontFamily else HindSiliguriFontFamily
+
+val MonoDigitsFontFamily: FontFamily
+    get() = if (activeAppLanguageState == AppLanguage.ENGLISH) OutfitFontFamily else HindSiliguriFontFamily
+
+fun buildTimeCraftTypography(
+    themeMode: AppThemeMode,
+    appLanguage: AppLanguage = activeAppLanguageState
+): Typography {
+    val primaryInk = when (themeMode) {
+        AppThemeMode.BLACK -> DarkM3OnSurface
+        AppThemeMode.MONOCHROME -> MonoM3OnSurface
+        AppThemeMode.LIGHT -> LightM3OnSurface
+    }
+    val secondaryInk = when (themeMode) {
+        AppThemeMode.BLACK -> DarkM3OnSurfaceVariant
+        AppThemeMode.MONOCHROME -> MonoM3OnSurfaceVariant
+        AppThemeMode.LIGHT -> LightM3OnSurfaceVariant
+    }
+    val isEn = appLanguage == AppLanguage.ENGLISH
+    val displayFamily = if (isEn) OutfitFontFamily else HindSiliguriFontFamily
+    val bodyFamily = if (isEn) PlusJakartaSansFontFamily else HindSiliguriFontFamily
+
     return Typography(
         displayLarge = TextStyle(
-            fontFamily = DisplayGoogleFontFamily,
+            fontFamily = displayFamily,
             fontWeight = FontWeight.Medium,
             fontSize = 52.sp,
             lineHeight = 60.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = if (isEn) (-0.5).sp else 0.sp,
+            fontFeatureSettings = "tnum",
             color = primaryInk
         ),
         displayMedium = TextStyle(
-            fontFamily = DisplayGoogleFontFamily,
+            fontFamily = displayFamily,
             fontWeight = FontWeight.Medium,
             fontSize = 42.sp,
             lineHeight = 50.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = if (isEn) (-0.25).sp else 0.sp,
+            fontFeatureSettings = "tnum",
             color = primaryInk
         ),
         displaySmall = TextStyle(
-            fontFamily = DisplayGoogleFontFamily,
+            fontFamily = displayFamily,
             fontWeight = FontWeight.Medium,
             fontSize = 34.sp,
             lineHeight = 42.sp,
             letterSpacing = 0.sp,
+            fontFeatureSettings = "tnum",
             color = primaryInk
         ),
         headlineLarge = TextStyle(
-            fontFamily = DisplayGoogleFontFamily,
+            fontFamily = displayFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = 28.sp,
             lineHeight = 36.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = if (isEn) (-0.2).sp else 0.sp,
             color = primaryInk
         ),
         headlineMedium = TextStyle(
-            fontFamily = DisplayGoogleFontFamily,
+            fontFamily = displayFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = 24.sp,
             lineHeight = 32.sp,
@@ -57,7 +113,7 @@ fun buildTimeCraftTypography(isBlackTheme: Boolean): Typography {
             color = primaryInk
         ),
         headlineSmall = TextStyle(
-            fontFamily = DisplayGoogleFontFamily,
+            fontFamily = displayFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = 20.sp,
             lineHeight = 28.sp,
@@ -65,78 +121,86 @@ fun buildTimeCraftTypography(isBlackTheme: Boolean): Typography {
             color = primaryInk
         ),
         titleLarge = TextStyle(
-            fontFamily = DisplayGoogleFontFamily,
-            fontWeight = FontWeight.Medium,
+            fontFamily = displayFamily,
+            fontWeight = FontWeight.SemiBold,
             fontSize = 20.sp,
             lineHeight = 28.sp,
             letterSpacing = 0.sp,
             color = primaryInk
         ),
         titleMedium = TextStyle(
-            fontFamily = DisplayGoogleFontFamily,
-            fontWeight = FontWeight.Medium,
+            fontFamily = displayFamily,
+            fontWeight = FontWeight.SemiBold,
             fontSize = 16.sp,
             lineHeight = 24.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = if (isEn) 0.1.sp else 0.sp,
             color = primaryInk
         ),
         titleSmall = TextStyle(
-            fontFamily = DisplayGoogleFontFamily,
+            fontFamily = displayFamily,
             fontWeight = FontWeight.Medium,
             fontSize = 14.sp,
             lineHeight = 20.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = if (isEn) 0.1.sp else 0.sp,
             color = primaryInk
         ),
         bodyLarge = TextStyle(
-            fontFamily = BodyGoogleFontFamily,
+            fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
             fontSize = 16.sp,
             lineHeight = 24.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = if (isEn) 0.15.sp else 0.sp,
             color = primaryInk
         ),
         bodyMedium = TextStyle(
-            fontFamily = BodyGoogleFontFamily,
+            fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
             fontSize = 14.sp,
             lineHeight = 20.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = if (isEn) 0.15.sp else 0.sp,
             color = primaryInk
         ),
         bodySmall = TextStyle(
-            fontFamily = BodyGoogleFontFamily,
+            fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
             fontSize = 12.sp,
             lineHeight = 16.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = if (isEn) 0.2.sp else 0.sp,
             color = secondaryInk
         ),
         labelLarge = TextStyle(
-            fontFamily = DisplayGoogleFontFamily,
+            fontFamily = displayFamily,
             fontWeight = FontWeight.Medium,
             fontSize = 14.sp,
             lineHeight = 20.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = if (isEn) 0.1.sp else 0.sp,
             color = primaryInk
         ),
         labelMedium = TextStyle(
-            fontFamily = BodyGoogleFontFamily,
+            fontFamily = bodyFamily,
             fontWeight = FontWeight.Medium,
             fontSize = 12.sp,
             lineHeight = 16.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = if (isEn) 0.25.sp else 0.sp,
             color = primaryInk
         ),
         labelSmall = TextStyle(
-            fontFamily = BodyGoogleFontFamily,
+            fontFamily = bodyFamily,
             fontWeight = FontWeight.Medium,
             fontSize = 11.sp,
             lineHeight = 16.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = if (isEn) 0.25.sp else 0.sp,
             color = secondaryInk
         )
     )
 }
 
-val Typography: Typography get() = buildTimeCraftTypography(isBlackThemeState)
+fun buildTimeCraftTypography(isBlackTheme: Boolean): Typography {
+    return buildTimeCraftTypography(
+        themeMode = if (isBlackTheme) AppThemeMode.BLACK else AppThemeMode.LIGHT,
+        appLanguage = activeAppLanguageState
+    )
+}
+
+val Typography: Typography
+    get() = buildTimeCraftTypography(activeThemeModeState, activeAppLanguageState)

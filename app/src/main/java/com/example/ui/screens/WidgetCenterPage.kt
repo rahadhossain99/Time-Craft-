@@ -94,10 +94,11 @@ import com.example.viewmodel.TimerUiState
 import com.example.widget.BauhausWidgetType
 import com.example.widget.WidgetInteractiveEngine
 
-private val TabularNumStyle = TextStyle(
-    fontFamily = MonoDigitsFontFamily,
-    fontFeatureSettings = "tnum"
-)
+private val TabularNumStyle: TextStyle
+    get() = TextStyle(
+        fontFamily = MonoDigitsFontFamily,
+        fontFeatureSettings = "tnum"
+    )
 
 private val GoogleWidgetSurface: Color get() = M3SurfaceContainerLow
 private val GoogleWidgetBorder: Color get() = M3OutlineVariant

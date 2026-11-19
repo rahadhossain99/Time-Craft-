@@ -282,8 +282,8 @@ fun TimerModuleScreen(
                         val chipLabel = if (isEn) "+${mins}:00" else "+${BengaliUtils.toBengaliDigits(mins)} মিঃ"
                         val chipPress = rememberM3ExpressivePress(
                             pressedScale = 0.89f,
-                            restingCorner = 50.dp,
-                            pressedCorner = 14.dp
+                            restingCorner = 22.dp,
+                            pressedCorner = 11.dp
                         )
                         FilledTonalButton(
                             onClick = {
@@ -323,8 +323,8 @@ fun TimerModuleScreen(
                 val startButtonWeight by animateFloatAsState(
                     targetValue = if (state.isRunning) 1.65f else 1.35f,
                     animationSpec = spring(
-                        dampingRatio = 0.58f,
-                        stiffness = 420f
+                        dampingRatio = 0.56f,
+                        stiffness = 380f
                     ),
                     label = "timerStartWeight"
                 )
@@ -344,7 +344,7 @@ fun TimerModuleScreen(
                             state.isRunning -> M3OnPrimaryContainer
                             else -> M3OnPrimary
                         },
-                        cornerRadius = if (state.isRunning) 20.dp else 50.dp,
+                        cornerRadius = if (state.isRunning) 16.dp else 26.dp,
                         modifier = Modifier
                             .weight(startButtonWeight)
                             .testTag("timer_start_pause_button")
