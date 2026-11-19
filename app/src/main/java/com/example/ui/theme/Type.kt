@@ -13,16 +13,16 @@ import com.example.R
 import com.example.util.AppLanguage
 import com.example.util.AppThemeMode
 
-// Reactive language state so typography automatically selects native Bengali + harmonized Latin
-// (Hind Siliguri) in Bengali mode and crisp geometric Google Clock typography (Outfit + Plus Jakarta Sans) in English mode.
+// Reactive language state so typography automatically selects Noto Serif Bengali in Bengali mode
+// and crisp geometric Google Clock typography (Outfit + Plus Jakarta Sans) in English mode.
 var activeAppLanguageState: AppLanguage by mutableStateOf(AppLanguage.BENGALI)
 
-// Native Bengali + Latin harmonized Google Font — prevents fallback glyph width clipping on Bengali times (e.g. ০৭:৪৫).
-val HindSiliguriFontFamily = FontFamily(
-    Font(R.font.hind_siliguri, FontWeight.Normal),
-    Font(R.font.hind_siliguri, FontWeight.Medium),
-    Font(R.font.hind_siliguri, FontWeight.SemiBold),
-    Font(R.font.hind_siliguri, FontWeight.Bold)
+// Authentic Google Noto Serif Bengali — elegant editorial serif crafted specifically for Bengali script & numerals
+val NotoSerifBengaliFontFamily = FontFamily(
+    Font(R.font.noto_serif_bengali, FontWeight.Normal),
+    Font(R.font.noto_serif_bengali, FontWeight.Medium),
+    Font(R.font.noto_serif_bengali, FontWeight.SemiBold),
+    Font(R.font.noto_serif_bengali, FontWeight.Bold)
 )
 
 // Geometric Google Display & Clock Numerals font for English UI
@@ -42,13 +42,13 @@ val PlusJakartaSansFontFamily = FontFamily(
 )
 
 val DisplayGoogleFontFamily: FontFamily
-    get() = if (activeAppLanguageState == AppLanguage.ENGLISH) OutfitFontFamily else HindSiliguriFontFamily
+    get() = if (activeAppLanguageState == AppLanguage.ENGLISH) OutfitFontFamily else NotoSerifBengaliFontFamily
 
 val BodyGoogleFontFamily: FontFamily
-    get() = if (activeAppLanguageState == AppLanguage.ENGLISH) PlusJakartaSansFontFamily else HindSiliguriFontFamily
+    get() = if (activeAppLanguageState == AppLanguage.ENGLISH) PlusJakartaSansFontFamily else NotoSerifBengaliFontFamily
 
 val MonoDigitsFontFamily: FontFamily
-    get() = if (activeAppLanguageState == AppLanguage.ENGLISH) OutfitFontFamily else HindSiliguriFontFamily
+    get() = if (activeAppLanguageState == AppLanguage.ENGLISH) OutfitFontFamily else NotoSerifBengaliFontFamily
 
 fun buildTimeCraftTypography(
     themeMode: AppThemeMode,
@@ -65,8 +65,8 @@ fun buildTimeCraftTypography(
         AppThemeMode.LIGHT -> LightM3OnSurfaceVariant
     }
     val isEn = appLanguage == AppLanguage.ENGLISH
-    val displayFamily = if (isEn) OutfitFontFamily else HindSiliguriFontFamily
-    val bodyFamily = if (isEn) PlusJakartaSansFontFamily else HindSiliguriFontFamily
+    val displayFamily = if (isEn) OutfitFontFamily else NotoSerifBengaliFontFamily
+    val bodyFamily = if (isEn) PlusJakartaSansFontFamily else NotoSerifBengaliFontFamily
 
     return Typography(
         displayLarge = TextStyle(
